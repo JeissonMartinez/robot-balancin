@@ -26,7 +26,7 @@ import { ensureAccess } from './ui/login';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** Debe coincidir con __version__ del gateway (hmi/gateway/app/__init__.py). */
-const HMI_VERSION = '0.9.1';
+const HMI_VERSION = '0.10.0';
 
 const gw = new Gateway();
 
@@ -88,6 +88,46 @@ function setTab(t: string) {
 }
 tabBtns.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab!)));
 
+// ------------------------------------------------------------ panel de control: una pestaña a la vez
+// PC y tablet: cada tarjeta del panel lateral pertenece a una pestaña (data-side) y sólo se
+// muestran las de la pestaña elegida. En el celular mandan las pestañas de abajo (layout.css).
+const SIDE_TABS = ['manejo', 'parametros', 'conexion', 'registro'];
+const sideBtns = [...document.querySelectorAll<HTMLButtonElement>('#sideTabs button')];
+const sideItems = [...document.querySelectorAll<HTMLElement>('.side-scroll > [data-side]')];
+const logBadge = $('logBadge');
+let sideTab = 'manejo';
+let unreadBad = 0;
+const narrow = matchMedia('(max-width:700px)');
+/** En el celular no se oculta nada aquí: qué tarjetas se ven lo decide la barra inferior. */
+function applySide() {
+  sideItems.forEach((el) => (el.hidden = !narrow.matches && el.dataset.side !== sideTab));
+}
+narrow.addEventListener('change', applySide);
+function setSideTab(t: string) {
+  sideTab = SIDE_TABS.includes(t) ? t : 'manejo';
+  sideBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === sideTab)));
+  applySide();
+  if (sideTab === 'registro') {
+    unreadBad = 0;
+    logBadge.hidden = true;
+    const l = $('log');
+    l.scrollTop = l.scrollHeight;
+  }
+  try {
+    localStorage.setItem('panel', sideTab);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+sideBtns.forEach((b) => b.addEventListener('click', () => setSideTab(b.dataset.side!)));
+/** Un error que llega con el registro oculto se cuenta en su pestaña. */
+function noteBad() {
+  if (sideTab === 'registro') return;
+  unreadBad++;
+  logBadge.textContent = unreadBad > 9 ? '9+' : String(unreadBad);
+  logBadge.hidden = false;
+}
+
 // ------------------------------------------------------------ celular: pestañas abajo
 // En pantallas angostas cada pestaña muestra sólo sus tarjetas (ver layout.css). "En vivo" e
 // "Historial" usan la misma tarjeta de la vista, así que también cambian su pestaña interna.
@@ -115,6 +155,21 @@ gw.on('status', (s) => {
   if (phone.matches && now && !wasConnected && document.body.dataset.m === 'con') setMobileTab('vivo');
   wasConnected = now;
 });
+// Sin conexión, el panel abre en Conexión; conectado, en la última pestaña usada
+setSideTab((() => {
+  try {
+    return localStorage.getItem('panel') ?? 'manejo';
+  } catch {
+    return 'manejo';
+  }
+})());
+let sideAuto = false;
+gw.on('status', (s) => {
+  if (sideAuto || !gw.linkUp) return;
+  sideAuto = true; // sólo con el primer estado que llega al abrir la página
+  if (s.state !== 'connected') setSideTab('conexion');
+});
+
 setTab((() => {
   try {
     const v = localStorage.getItem('vista');
@@ -123,6 +178,22 @@ setTab((() => {
     return 'vivo';
   }
 })());
+
+// Fallas que detienen el robot (p. ej. un encoder que no cuenta): quedan a la vista junto a
+// los botones de seguridad hasta que se arma de nuevo.
+const falla = $('falla');
+gw.on('event', (ev) => {
+  const d = describeEvent(ev);
+  if (d.cls === 'bad') noteBad();
+  if (ev.kind === 'log' && typeof ev.payload?.msg === 'string' && ev.payload.msg.includes('FALLA')) {
+    falla.textContent = ev.payload.msg.replace(/^>>\s*/, '');
+    falla.hidden = false;
+  }
+  if (ev.kind === 'cmd' && ev.payload?.ok && ev.payload.cmd === 'arm') falla.hidden = true;
+});
+gw.on('status', (s) => {
+  if (s.state !== 'connected') falla.hidden = true;
+});
 
 // Marca en las trazas los eventos que cambian el comportamiento del robot
 gw.on('event', (ev) => {

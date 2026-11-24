@@ -205,7 +205,7 @@ void TaskBanco(void *)
       {
         const uint8_t back = (tick - c.winMs) % RING;
         const float dtWin = (nowUs - ringT[back]) * 1e-6f;
-        const float y = dtWin > 0 ? (cR - ringR[back]) / PPR_WHEEL / dtWin * 60.0f : 0;
+        const float y = dtWin > 0 ? (cR - ringR[back]) / CPR_WHEEL_R / dtWin * 60.0f : 0;
         rpmU = (int16_t)lroundf(loop.step(c, ref, y, ts * 1e-3f));
       }
       if (ref == 0)
@@ -269,8 +269,8 @@ void TaskBanco(void *)
       f.pwmR = uR;
       f.cL = cL;
       f.cR = cR;
-      f.rpmL = dt > 0 ? (cL - liveL) / PPR_WHEEL / dt * 60.0f : 0;
-      f.rpmR = dt > 0 ? (cR - liveR) / PPR_WHEEL / dt * 60.0f : 0;
+      f.rpmL = dt > 0 ? (cL - liveL) / CPR_WHEEL_L / dt * 60.0f : 0;
+      f.rpmR = dt > 0 ? (cR - liveR) / CPR_WHEEL_R / dt * 60.0f : 0;
       encoderEdges(f.edges);
       f.levels = encoderLevels();
       f.estop = estop;

@@ -23,7 +23,7 @@ main{
   main{flex:1; min-height:0; align-items:stretch; grid-template-rows:minmax(0,1fr)}
   .col.monitor{min-height:0; overflow-y:auto; overscroll-behavior:contain}
   .col.side{min-height:0}
-  #cardSeguridad{flex:none}
+  #cardSeguridad, .side-tabs{flex:none}
   .side-scroll{flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 2px 4px 0}
   /* Alto definido (base 0): el contenido se ajusta a la tarjeta y no al revés */
   #cardVista{flex:1 1 0; min-height:500px; display:flex; flex-direction:column}
@@ -67,8 +67,8 @@ main{
 
 /* Celular: Seguridad fija arriba (compacta) y cuatro pestañas abajo. Cada pestaña muestra
    sólo sus tarjetas, así casi no hay que desplazarse:
-     En vivo: cifras + escena + trazas · Historial · Ajustes: parámetros, juegos, WiFi,
-     comandos · Conexión: conexión + registro */
+     En vivo: cifras + escena + trazas + conducir · Historial · Motores · Ajustes: parámetros,
+     juegos y comandos · Conexión: conexión, WiFi y registro */
 .mnav{display:none}
 @media (max-width:700px){
   main{grid-template-columns:minmax(0,1fr); gap:10px; display:flex; flex-direction:column; align-items:stretch;
@@ -85,9 +85,11 @@ main{
   body[data-m] .tiles, body[data-m] #cardVista, body[data-m] .side-scroll > *{display:none}
   body[data-m="vivo"] .tiles, body[data-m="vivo"] #cardVista, body[data-m="vivo"] #cardConducir,
   body[data-m="hist"] #cardVista, body[data-m="mot"] #cardVista,
-  body[data-m="ajustes"] #cardParametros, body[data-m="ajustes"] #cardJuegos,
-  body[data-m="ajustes"] #cardWifi, body[data-m="ajustes"] #cardComandos,
-  body[data-m="con"] #cardConexion, body[data-m="con"] #cardRegistro, body[data-m="con"] .pie{display:block}
+  body[data-m="ajustes"] #cardParametros, body[data-m="ajustes"] #cardJuegos, body[data-m="ajustes"] #cardComandos,
+  body[data-m="con"] #cardConexion, body[data-m="con"] #cardWifi, body[data-m="con"] #cardRegistro,
+  body[data-m="con"] .pie{display:block}
+  /* Las pestañas del panel lateral las reemplaza la barra inferior */
+  .side-tabs{display:none}
   body[data-m="vivo"] .tiles{display:grid}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
   .tile{padding:7px 8px 8px}
@@ -449,3 +451,23 @@ table.diff{width:100%; border-collapse:collapse; font-size:12px}
 table.diff td{padding:4px 6px; border-bottom:1px solid var(--line-soft)}
 
 footer.pie{padding:2px 4px 8px; font-size:11px; color:var(--ink-3)}
+
+/* ============================================================ Panel de control en pestañas */
+.side-tabs{display:flex; width:100%}
+.side-tabs button{flex:1; min-height:34px; font-size:12.5px; position:relative}
+.badge{display:inline-block; min-width:16px; margin-left:6px; padding:0 4px; border-radius:8px; background:var(--rojo); color:#fff;
+       font-size:10.5px; line-height:16px; font-weight:600; vertical-align:1px}
+.side-scroll > [hidden]{display:none}
+@media (max-width:700px){ .side-tabs{display:none} }
+.falla{border:1px solid var(--rojo); border-left-width:4px; border-radius:6px; padding:7px 9px; font-size:12px; line-height:1.35;
+       color:var(--ink); background:color-mix(in srgb, var(--rojo) 10%, transparent)}
+.falla[hidden]{display:none}
+
+/* Niveles de detalle de los parámetros. «Esenciales»: lista plana, sin marcos ni desplegables */
+.params-nivel{display:flex; width:100%}
+.params-nivel[hidden]{display:none}
+.params-nivel button{flex:1}
+.ctl[hidden], details.grupo[hidden]{display:none}
+#parGrupos.plano details.grupo{border:0; background:none}
+#parGrupos.plano details.grupo > summary{display:none}
+#parGrupos.plano .grupo-body{border-top:0; padding:0}

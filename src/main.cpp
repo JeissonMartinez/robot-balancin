@@ -230,10 +230,7 @@ void setup()
 
   Console.printf("Firmware %s · protocolo v%d\n", FW_VERSION, PROTOCOL_VERSION);
   Console.printf("Parámetros: %s\n", paramsLoadedFromNvs() ? "guardados en NVS" : "de fábrica (config.h)");
-  Console.printf("Estructura de control: %s\n",
-                p.structure == ControlStructure::SpeedOuter
-                    ? "SpeedOuter (velocidad -> angulo -> PWM)"
-                    : "AngleOuter (angulo -> velocidad -> PWM)");
+  Console.printf("Estructura de control: %s\n", structureName(p.structure));
   Console.println("Robot listo. Ponlo vertical para activar el control; botón = calibrar MPU.");
   printHelp();
   protocolHello(Serial);
@@ -246,6 +243,17 @@ void loop()
     Console.println(">> Botón presionado. Deteniendo robot para calibrar...");
     reportPaused(runCalibration());
   }
+
+  // Falla de encoder detectada por la tarea de control: el robot ya quedó en parada
+  const ControlFault f = takeControlFault();
+  if (f == ControlFault::EncoderLeftSign || f == ControlFault::EncoderRightSign)
+    Console.printf(">> FALLA: la rueda %s gira en contra del PWM. Robot en parada. Revisar ENC_%s_SIGN "
+                   "en config.h (pestaña Motores: PWM positivo debe dar RPM positiva) y luego Armar.\n",
+                   f == ControlFault::EncoderLeftSign ? "IZQUIERDA" : "DERECHA", f == ControlFault::EncoderLeftSign ? "L" : "R");
+  else if (f != ControlFault::None)
+    Console.printf(">> FALLA: el encoder %s no cuenta con el motor en marcha. Robot en parada. "
+                   "Revisar conector y alimentación del encoder (pestaña Motores) y luego Armar.\n",
+                   f == ControlFault::EncoderBoth ? "de las DOS ruedas" : (f == ControlFault::EncoderLeft ? "IZQUIERDO" : "DERECHO"));
 
   pollSerial();
   wifiLoop();

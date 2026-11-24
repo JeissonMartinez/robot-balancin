@@ -55,6 +55,14 @@ struct Params
   float kR;              // [PWM/(°/s)]
   float yawSign;         // ±1
   float rRefMax;         // [°/s]
+  // --- StateFeedback (layout 4) ---
+  float sfKTheta;        // [RPM/s por °]
+  float sfKOmega;        // [RPM/s por °/s]
+  float sfKV;            // [1/s]
+  float sfKX;            // [RPM/s por vuelta]
+  float sfLambdaMs;      // λ del lazo de RPM [ms]
+  float sfKPsi;          // rumbo por odometría [RPM/°]
+  float sfKTrim;         // corrección de θ0 [°/s por vuelta]
 };
 
 /** Carga de NVS (si hay un juego válido) o de fábrica. Llamar una vez en setup(). */
@@ -93,5 +101,5 @@ void paramsToJson(const Params &p, JsonObject out);
 /** Escribe la tabla de descriptores: [{key, type, min, max, def, unit, desc}, ...]. */
 void paramsSchemaToJson(JsonArray out);
 
-/** @return Nombre de la estructura ("SpeedOuter" / "AngleOuter" / "RpmCascade"). */
+/** @return Nombre de la estructura ("SpeedOuter" / "AngleOuter" / "RpmCascade" / "StateFeedback"). */
 const char *structureName(ControlStructure s);

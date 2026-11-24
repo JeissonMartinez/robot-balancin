@@ -1,5 +1,5 @@
 /**
- * Tarjeta Conducir (M4, estructura RpmCascade): botones en pantalla y flechas del teclado.
+ * Tarjeta Conducir (estructuras RpmCascade y StateFeedback): botones en pantalla y flechas del teclado.
  *
  * - Mientras se mantenga pulsado un botón o una flecha, se envía `drive` {v, r} cada 200 ms:
  *   el robot lo vence a 1 s sin renovar, así que si se corta el enlace se detiene en su sitio.
@@ -7,7 +7,7 @@
  * - Arriba/abajo: velocidad ±v (deslizador «Velocidad»); izquierda/derecha: giro ±r
  *   («Giro»). Se pueden combinar (avanzar girando).
  * - «Volver al inicio»: el robot regresa a donde se armó (x_ref = 0).
- * - Sólo se habilita con el robot conectado, en RpmCascade y controlando.
+ * - Sólo se habilita con el robot conectado, en RpmCascade o StateFeedback y controlando.
  */
 import type { Gateway } from '../core/gateway';
 import type { Frame } from '../core/protocol';
@@ -56,8 +56,9 @@ export function setupDrive(root: HTMLElement, gw: Gateway, log: (m: string, bad?
   vIn.value = store('drive.v') ?? '10';
   rIn.value = store('drive.r') ?? '20';
 
+  const drivable = () => gw.params?.structure === 'RpmCascade' || gw.params?.structure === 'StateFeedback';
   const enabled = () =>
-    gw.linkUp && gw.status?.state === 'connected' && gw.params?.structure === 'RpmCascade' && gw.status?.robot_state === 'ACTIVE';
+    gw.linkUp && gw.status?.state === 'connected' && drivable() && gw.status?.robot_state === 'ACTIVE';
 
   function command(): { v: number; r: number } {
     const v = Number(vIn.value);
@@ -159,12 +160,13 @@ export function setupDrive(root: HTMLElement, gw: Gateway, log: (m: string, bad?
     root.querySelectorAll<HTMLButtonElement>('.drv-b, #drvHome').forEach((b) => (b.disabled = !on));
     const p = gw.params;
     if (p) {
-      vIn.max = String(p.v_ref_max ?? 20);
-      rIn.max = String(p.r_ref_max ?? 30);
+      // Los topes son los del robot (v_ref_max y r_ref_max): el deslizador no pide más de lo que acepta
+      vIn.max = String(Math.max(2, Math.round(Number(p.v_ref_max ?? 20))));
+      rIn.max = String(Math.max(5, Math.round(Number(p.r_ref_max ?? 30))));
     }
     let msg = '';
     if (!gw.linkUp || gw.status?.state !== 'connected') msg = 'Conectar el robot.';
-    else if (p?.structure !== 'RpmCascade') msg = 'Disponible con la estructura RpmCascade (fw ≥ 0.9.0).';
+    else if (!drivable()) msg = 'Disponible con las estructuras Estados y Cascada RPM (pestaña Parámetros).';
     else if (gw.status?.robot_state !== 'ACTIVE') msg = 'Poner el robot vertical para que controle.';
     $('drvEstado').textContent = msg;
     $('drvEstado').hidden = !msg;

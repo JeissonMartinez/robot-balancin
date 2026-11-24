@@ -52,8 +52,9 @@ export const PLOTS: PlotDef[] = [
   {
     id: 'u', title: 'Control', unit: 'PWM',
     series: [
+      // Con StateFeedback: u = PWM de la rueda derecha y «u motor / izq.» = PWM de la izquierda
       { key: 'pwm', label: 'u', slot: 1, decimals: 1 },
-      { key: 'pwmM', label: 'u motor', slot: 2, dash: [5, 3], show: false, decimals: 1 },
+      { key: 'pwmM', label: 'u motor / izq.', slot: 2, dash: [5, 3], show: false, decimals: 1 },
       { key: 'uP', label: 'P', slot: 3, decimals: 1 },
       { key: 'uI', label: 'I', slot: 4, show: false, decimals: 1 },
       { key: 'uD', label: 'D', slot: 5, decimals: 1 },
@@ -69,14 +70,14 @@ export const PLOTS: PlotDef[] = [
     ],
   },
   {
-    id: 'pos', title: 'Posición (M4)', unit: 'cm',
+    id: 'pos', title: 'Posición', unit: 'cm',
     series: [
       { key: 'x', label: 'x', slot: 1, decimals: 1 },
       { key: 'xr', label: 'x ref', slot: 2, dash: [6, 4], decimals: 1 },
     ],
   },
   {
-    id: 'yaw', title: 'Rumbo (M4b)', unit: '°',
+    id: 'yaw', title: 'Rumbo', unit: '°',
     series: [
       { key: 'psi', label: 'ψ', slot: 1, decimals: 1 },
       { key: 'psir', label: 'ψ ref', slot: 2, dash: [6, 4], decimals: 1 },

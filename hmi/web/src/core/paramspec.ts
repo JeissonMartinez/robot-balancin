@@ -8,22 +8,41 @@
  */
 import type { ParamDesc, Params } from './protocol';
 
-type Structure = 'SpeedOuter' | 'AngleOuter' | 'RpmCascade';
+type Structure = 'SpeedOuter' | 'AngleOuter' | 'RpmCascade' | 'StateFeedback';
 const PWM_STRUCTURES: Structure[] = ['SpeedOuter', 'AngleOuter'];
+const RPM_STRUCTURES: Structure[] = ['RpmCascade', 'StateFeedback'];
+const ALL: Structure[] = ['SpeedOuter', 'AngleOuter', 'RpmCascade', 'StateFeedback'];
 
 export interface ParamUi {
   label: string;
   group: string;
   only?: Structure | Structure[]; // sólo tiene efecto con esa(s) estructura(s)
   options?: Record<number, string>; // enteros con nombre (se muestran en un selector)
+  /** Estructuras en las que es de los pocos que se tocan al sintonizar (nivel «Esenciales»). */
+  essential?: Structure[];
 }
+
+/** Nombres legibles de las opciones de los parámetros de tipo enum. */
+export const ENUM_LABELS: Record<string, Record<string, string>> = {
+  structure: {
+    StateFeedback: 'Estados · un lazo de RPM por rueda',
+    RpmCascade: 'Cascada RPM · rueda derecha',
+    SpeedOuter: 'PID velocidad → ángulo → PWM',
+    AngleOuter: 'PID ángulo → velocidad → PWM',
+  },
+};
+
+/** Niveles de detalle del panel de parámetros. */
+export type ParamLevel = 'esenciales' | 'avanzados' | 'todos';
 
 export const GROUPS = [
   'Estructura y referencias',
-  'Lazo de ángulo',
-  'Lazo de velocidad',
+  'Realimentación de estados',
   'Cascada RPM (M3)',
   'Posición y rumbo (M4)',
+  'Conducción',
+  'Lazo de ángulo',
+  'Lazo de velocidad',
   'Red neuronal (Kp adaptativa)',
   'Actuador y sensor',
   'Seguridad',
@@ -31,48 +50,57 @@ export const GROUPS = [
 ] as const;
 
 const UI: Record<string, ParamUi> = {
-  structure: { label: 'Estructura de control', group: 'Estructura y referencias' },
-  setpoint_angle: { label: 'Ángulo de referencia θ₀', group: 'Estructura y referencias' },
+  structure: { label: 'Estructura de control', group: 'Estructura y referencias', essential: ALL },
+  setpoint_angle: { label: 'Ángulo de equilibrio θ₀', group: 'Estructura y referencias', essential: ALL },
   speed_ref: { label: 'Velocidad deseada', group: 'Estructura y referencias', only: 'SpeedOuter' },
+  cascade_sign: { label: 'Signo del ángulo', group: 'Estructura y referencias', only: RPM_STRUCTURES },
 
-  kp_min: { label: 'Kp mínima', group: 'Lazo de ángulo', only: PWM_STRUCTURES },
-  kp_max: { label: 'Kp máxima', group: 'Lazo de ángulo', only: PWM_STRUCTURES },
-  kd_angle: { label: 'Kd', group: 'Lazo de ángulo', only: PWM_STRUCTURES },
-  ki_angle: { label: 'Ki', group: 'Lazo de ángulo', only: 'AngleOuter' },
-  gyro_deriv: { label: 'Derivada con el giroscopio', group: 'Lazo de ángulo', only: PWM_STRUCTURES },
+  sf_k_theta: { label: 'Kθ (ángulo)', group: 'Realimentación de estados', only: 'StateFeedback', essential: ['StateFeedback'] },
+  sf_k_omega: { label: 'Kω (velocidad de inclinación)', group: 'Realimentación de estados', only: 'StateFeedback', essential: ['StateFeedback'] },
+  sf_k_v: { label: 'Kv (velocidad)', group: 'Realimentación de estados', only: 'StateFeedback', essential: ['StateFeedback'] },
+  sf_k_x: { label: 'Kx (posición)', group: 'Realimentación de estados', only: 'StateFeedback', essential: ['StateFeedback'] },
+  sf_k_trim: { label: 'Corrección automática de θ₀', group: 'Realimentación de estados', only: 'StateFeedback' },
+  sf_k_psi: { label: 'Kψ (rumbo por odometría)', group: 'Realimentación de estados', only: 'StateFeedback' },
+  sf_lambda: { label: 'λ del lazo de RPM', group: 'Realimentación de estados', only: 'StateFeedback' },
 
-  k_theta: { label: 'Kθ (aceleración por grado)', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
-  k_omega: { label: 'Kω (aceleración por °/s)', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
-  k_vel: { label: 'Kv (término de velocidad)', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
-  cascade_sign: { label: 'Signo del lazo de ángulo', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
-  rpm_ref_max: { label: 'RPM deseada máxima', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
+  k_theta: { label: 'Kθ (aceleración por grado)', group: 'Cascada RPM (M3)', only: 'RpmCascade', essential: ['RpmCascade'] },
+  k_omega: { label: 'Kω (aceleración por °/s)', group: 'Cascada RPM (M3)', only: 'RpmCascade', essential: ['RpmCascade'] },
+  k_vel: { label: 'Kv (término de velocidad)', group: 'Cascada RPM (M3)', only: 'RpmCascade', essential: ['RpmCascade'] },
   rpm_kp: { label: 'Kp del lazo de RPM', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
   rpm_ki: { label: 'Ki del lazo de RPM', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
   rpm_ff_k: { label: 'Prealimentación K', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
   rpm_ff_b: { label: 'Prealimentación B', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
-  rpm_win: { label: 'Ventana de medición', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
   rpm_ref_tau: { label: 'Modelo de referencia (τ)', group: 'Cascada RPM (M3)', only: 'RpmCascade' },
 
-  k_x: { label: 'Kx (término de posición)', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
-  v_ref_max: { label: 'Velocidad máxima al conducir', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
-  v_accel: { label: 'Rampa de velocidad', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
+  k_x: { label: 'Kx (término de posición)', group: 'Posición y rumbo (M4)', only: 'RpmCascade', essential: ['RpmCascade'] },
   k_psi: { label: 'Kψ (rumbo)', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
   k_r: { label: 'Kr (giro)', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
-  yaw_sign: { label: 'Signo del rumbo', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
-  r_ref_max: { label: 'Giro máximo al conducir', group: 'Posición y rumbo (M4)', only: 'RpmCascade' },
 
-  kp_v: { label: 'Kp velocidad', group: 'Lazo de velocidad', only: 'SpeedOuter' },
-  ki_v: { label: 'Ki velocidad', group: 'Lazo de velocidad', only: 'SpeedOuter' },
+  v_ref_max: { label: 'Velocidad máxima al conducir', group: 'Conducción', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
+  v_accel: { label: 'Rampa de velocidad', group: 'Conducción', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
+  r_ref_max: { label: 'Giro máximo al conducir', group: 'Conducción', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
+  rpm_ref_max: { label: 'RPM deseada máxima', group: 'Conducción', only: RPM_STRUCTURES },
+  yaw_sign: { label: 'Sentido del giro', group: 'Conducción', only: RPM_STRUCTURES },
+
+  kp_min: { label: 'Kp mínima', group: 'Lazo de ángulo', only: PWM_STRUCTURES, essential: PWM_STRUCTURES },
+  kp_max: { label: 'Kp máxima', group: 'Lazo de ángulo', only: PWM_STRUCTURES, essential: PWM_STRUCTURES },
+  kd_angle: { label: 'Kd', group: 'Lazo de ángulo', only: PWM_STRUCTURES, essential: PWM_STRUCTURES },
+  ki_angle: { label: 'Ki', group: 'Lazo de ángulo', only: 'AngleOuter', essential: ['AngleOuter'] },
+  gyro_deriv: { label: 'Derivada con el giroscopio', group: 'Lazo de ángulo', only: PWM_STRUCTURES },
+
+  kp_v: { label: 'Kp velocidad', group: 'Lazo de velocidad', only: 'SpeedOuter', essential: ['SpeedOuter'] },
+  ki_v: { label: 'Ki velocidad', group: 'Lazo de velocidad', only: 'SpeedOuter', essential: ['SpeedOuter'] },
   speed_sign: { label: 'Signo del lazo', group: 'Lazo de velocidad', only: 'SpeedOuter' },
   max_tilt_ref: { label: 'Inclinación máxima pedida', group: 'Lazo de velocidad', only: 'SpeedOuter' },
-  kp_speed: { label: 'Kp velocidad (interno)', group: 'Lazo de velocidad', only: 'AngleOuter' },
+  kp_speed: { label: 'Kp velocidad (interno)', group: 'Lazo de velocidad', only: 'AngleOuter', essential: ['AngleOuter'] },
   ki_speed: { label: 'Ki velocidad (interno)', group: 'Lazo de velocidad', only: 'AngleOuter' },
 
-  nn_error_band: { label: 'Banda de error', group: 'Red neuronal (Kp adaptativa)' },
-  nn_lr: { label: 'Tasa de aprendizaje', group: 'Red neuronal (Kp adaptativa)' },
-  kp_tau: { label: 'Filtro de Kp (τ)', group: 'Red neuronal (Kp adaptativa)' },
+  nn_error_band: { label: 'Banda de error', group: 'Red neuronal (Kp adaptativa)', only: PWM_STRUCTURES },
+  nn_lr: { label: 'Tasa de aprendizaje', group: 'Red neuronal (Kp adaptativa)', only: PWM_STRUCTURES },
+  kp_tau: { label: 'Filtro de Kp (τ)', group: 'Red neuronal (Kp adaptativa)', only: PWM_STRUCTURES },
 
   pwm_deadband: { label: 'Compensación de zona muerta', group: 'Actuador y sensor', only: PWM_STRUCTURES },
+  rpm_win: { label: 'Ventana de medición de RPM', group: 'Actuador y sensor', only: RPM_STRUCTURES },
   mpu_dlpf: {
     label: 'Filtro pasa-bajas del MPU',
     group: 'Actuador y sensor',
@@ -82,6 +110,14 @@ const UI: Record<string, ParamUi> = {
   max_angle: { label: 'Ángulo de caída', group: 'Seguridad' },
   rearm_angle: { label: 'Ángulo de re-armado', group: 'Seguridad' },
 };
+
+/** ¿Se muestra el parámetro con la estructura `st` en el nivel `level`? */
+export function visibleAt(ui: ParamUi, st: string | undefined, level: ParamLevel): boolean {
+  if (level === 'todos') return true;
+  if (!appliesTo(ui, st)) return false;
+  if (level === 'avanzados') return true;
+  return !!ui.essential && (!st || ui.essential.includes(st as Structure));
+}
 
 /** Orden de presentación: el de la tabla UI; lo desconocido, al final. */
 export function uiOrder(key: string): number {

@@ -103,7 +103,7 @@ void resetAngleFromAccel()
   angleFiltered = accelAngle(ay, az);
 }
 
-float updateAngle(float dt)
+float updateAngle(float dt, float tauS)
 {
   int16_t ax, ay, az, gx, gy, gz;
   mpu.getMotion6(&ax, &ay, &az, &gx, &gy, &gz);
@@ -111,7 +111,7 @@ float updateAngle(float dt)
   float gyroX = (gx - gx_offset) / 131.0f;
   angularRate = gyroX;
   // α = τ/(τ + dt): misma constante de tiempo con cualquier periodo (0.98 a 50 Hz)
-  const float alpha = ANGLE_FILTER_TAU_S / (ANGLE_FILTER_TAU_S + dt);
+  const float alpha = tauS / (tauS + dt);
   angleFiltered = alpha * (angleFiltered + gyroX * dt) + (1.0f - alpha) * accelAngle(ay, az);
 
   // Giro alrededor del eje vertical (rumbo, M4b). Con el robot quieto y sin control, la lectura

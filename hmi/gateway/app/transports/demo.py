@@ -16,6 +16,7 @@ from pathlib import Path
 from .base import CloseHandler, LineHandler, Transport
 from .demo_bench import ENC, GET_MAX_ROWS, SimBench
 from .demo_cascade import SimCascade
+from .demo_state import SimState
 
 SCHEMA = json.loads((Path(__file__).with_name("demo_schema.json")).read_text(encoding="utf-8"))
 PERIOD = 0.02
@@ -115,6 +116,7 @@ class DemoTransport(Transport):
         self.mqtt = {"enabled": False, "host": "", "port": 1883, "connected": False, "topic": "balancin/balancin-demo"}
         self.bench = SimBench()
         self.casc = SimCascade()  # estructura RpmCascade (M3/M4)
+        self.state = SimState()   # estructura StateFeedback
         self._task: asyncio.Task | None = None
         self._on_line: LineHandler | None = None
 
@@ -146,6 +148,10 @@ class DemoTransport(Transport):
         self._emit({"type": "hello", "fw": FW, "proto": 1, "period_ms": 20,
                     "structure": self.params["structure"], "params_src": "factory", "enc": ENC, "bench": True})
 
+    def _driven(self):
+        """El robot simulado que recibe el mando de conducción, según la estructura."""
+        return self.state if self.params["structure"] == "StateFeedback" else self.casc
+
     # ------------------------------------------------------------------ simulación
     async def _run(self):
         self._emit("Robot simulado listo (transporte demo).")
@@ -172,6 +178,12 @@ class DemoTransport(Transport):
             self.bench.idle(int(PERIOD * 1000))
             if self.params["structure"] == "RpmCascade":
                 fields, fell = self.casc.step(self.params, self.estop)
+            elif self.params["structure"] == "StateFeedback":
+                was_fault = self.state.fault
+                fields, fell = self.state.step(self.params, self.estop)
+                if self.state.fault and not was_fault:
+                    self.estop = True  # como el firmware: la falla deja el robot en parada
+                    self._emit(">> FALLA: el encoder de las DOS ruedas no cuenta con el motor en marcha. Robot en parada.")
             else:
                 fields, fell = sim.step(self.params, self.estop)
             if fell:
@@ -277,13 +289,13 @@ class DemoTransport(Transport):
             return self._bench_cmd(mid, msg)
         if cmd == "drive":
             if msg.get("home"):
-                self.casc.home()
+                self._driven().home()
             else:
                 v, r = msg.get("v", 0), msg.get("r", 0)
                 if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in (v, r)):
                     return self._ack(mid, False, "v (RPM) y r (°/s) deben ser números")
-                self.casc.drive(v, r)
-            c = self.casc
+                self._driven().drive(v, r)
+            c = self._driven()
             return self._ack(mid, True, drive={"v": c.v_cmd, "r": c.r_cmd, "home": c.homing})
         if cmd in ("calib", "deadband") and self.bench.on:
             return self._ack(mid, False, "el banco de motores está activo: salir del banco primero")
@@ -293,6 +305,8 @@ class DemoTransport(Transport):
             return self._ack(mid, True)
         if cmd in ("estop", "arm"):
             self.estop = cmd == "estop"
+            if cmd == "arm":
+                self.state.fault = False
             return self._ack(mid, True)
         if cmd == "wifi":
             new = msg.get("set")

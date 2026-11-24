@@ -25,7 +25,7 @@
 #include <driver/ledc.h>
 
 // ===================== VERSIONES ===============================
-#define FW_VERSION "0.9.1"
+#define FW_VERSION "0.10.0"
 const int PROTOCOL_VERSION = 1;              // docs/hmi/PROTOCOLO.md
 const uint32_t SERIAL_BAUD = 921600;         // 50 Hz de telemetría JSON ≈ 9 kB/s
 
@@ -82,23 +82,26 @@ const int CPR = ENC_PPR_MOTOR * ENC_DECODE;  // Cuentas por vuelta del eje del m
 // Medido (M0, P2): 52 361 cuentas en 20 vueltas de la rueda derecha = 2 618 por vuelta, la
 // mitad de 44 · 119. Desde la rueda no se distingue si cambia la reducción o los pulsos del
 // encoder; para el control sólo importa este número.
-const float PPR_WHEEL = 2618.0f;             // Cuentas por vuelta de rueda
+const float PPR_WHEEL = 2618.0f;             // Cuentas por vuelta de rueda (nominal, sólo informativo)
+// Medidas por rueda con el motor izquierdo nuevo (Identificacion_motor_DC, 2026-11-11, comando "c").
+// Son las que usa todo el firmware: RPM, posición y lazos.
+const float CPR_WHEEL_L = 2499.0f;           // Rueda izquierda (encoder en GPIO 9/11)
+const float CPR_WHEEL_R = 2489.3f;           // Rueda derecha (encoder en GPIO 3/46)
 const float GEAR_RATIO = PPR_WHEEL / CPR;    // Reducción equivalente (≈ 59.5)
 // Filtro de glitches del PCNT: ignora pulsos más cortos que esto (máx. ≈ 12.7 µs). A 70 RPM
 // de rueda cada canal cambia cada ~650 µs y entre A y B pasan ~330 µs: 10 µs no pierde cuentas.
 const uint32_t ENC_GLITCH_NS = 10000;
 // Signo de cada encoder para que PWM > 0 (adelante) dé RPM > 0.
 // La telemetría mostró RPM negativas con PWM positivo; verificar girando cada rueda a mano.
-const int ENC_L_SIGN = -1;
+const int ENC_L_SIGN = +1;                   // motor nuevo en cuadratura (antes −1, sin efecto con un canal)
 const int ENC_R_SIGN = -1;
-// Encoder izquierdo defectuoso (sensor B dañado, M0): la velocidad del robot se toma sólo de
-// la rueda derecha.
-const bool USE_LEFT_ENCODER = false;
+// El motor izquierdo se reemplazó (2026-11): los dos encoders están en cuadratura.
+const bool USE_LEFT_ENCODER = true;
 // Encoder izquierdo de un solo canal (provisional, hasta reemplazar el motor): el PCNT cuenta
 // los flancos de A (x2, cada flanco vale 2 cuentas para mantener PPR_WHEEL) y el sentido se
 // toma del último PWM distinto de 0 aplicado a ese motor. Falla mientras la rueda gira contra
 // el PWM (inversiones, frenado, rueda empujada): no sirve para equilibrar. false = cuadratura x4.
-const bool ENC_L_SINGLE_CHANNEL = true;
+const bool ENC_L_SINGLE_CHANNEL = false;
 
 // ===================== BANCO DE MOTORES (bench.h) ==============
 // Pruebas de lazo abierto de cada motor con el robot sobre un soporte (ruedas en el aire).
@@ -118,8 +121,8 @@ const float RPM_KP_DEFAULT = 1.33f;          // [PWM/RPM]
 const float RPM_KI_DEFAULT = 67.0f;          // [PWM/(RPM·s)] = Kp / τ
 const uint8_t RPM_TS_MS_DEFAULT = 5;         // Período del lazo [ms]
 const uint8_t RPM_WIN_MS_DEFAULT = 10;       // Ventana de medición de la RPM [ms] (1 cuenta = 2.3 RPM)
-const float RPM_FF_K_DEFAULT = 0.25f;        // Prealimentación: RPM ≈ K·|u| − B → u_ff = (|r| + B)/K
-const float RPM_FF_B_DEFAULT = 1.8f;         // [RPM]
+const float RPM_FF_K_DEFAULT = 0.26f;        // Prealimentación: RPM ≈ K·|u| − B → u_ff = (|r| + B)/K (rueda derecha, 2026-11)
+const float RPM_FF_B_DEFAULT = 1.88f;        // [RPM]
 // Modelo de referencia (M2, 0.7.1): el error se calcula contra la referencia filtrada con
 // esta constante de tiempo (la del motor, M1), mientras la prealimentación usa la referencia
 // sin filtrar. Si el motor se parece al modelo, el error en la subida es ~0 y el PI no agrega
@@ -132,7 +135,7 @@ const float BENCH_MAX_RPM = 60.0f;           // Referencia máxima [RPM] (≈ 61
 
 // ===================== CONTROL ================================
 const uint32_t CONTROL_PERIOD_MS = 20;       // Periodo de TaskBalanceo (50 Hz) en SpeedOuter y AngleOuter
-const uint32_t CASCADE_PERIOD_MS = 5;        // Periodo en RpmCascade (200 Hz, M3): el margen se pierde con retardos
+const uint32_t CASCADE_PERIOD_MS = 5;        // Periodo en RpmCascade y StateFeedback (200 Hz, M3): el margen se pierde con retardos
 const uint32_t TELEMETRY_PERIOD_MS = 20;     // La telemetría sale a 50 Hz con cualquier periodo de control
 // Filtro complementario: constante de tiempo de la corrección con el acelerómetro. 0.98 a 50 Hz
 // equivale a τ = 0.98 s; se mantiene igual a cualquier periodo (α = τ/(τ + dt)).
@@ -169,7 +172,9 @@ const float CASCADE_SIGN = -1.0f;
 const float K_THETA = 42.4f;                 // [RPM/s por °]
 const float K_OMEGA = 8.0f;                  // [RPM/s por °/s]
 const float K_VEL = 2.0f;                    // [1/s]
-const float RPM_REF_MAX = 60.0f;             // Tope de la RPM deseada [RPM] (sesión 55)
+// Tope de la RPM deseada. A 7.5 V la rueda da ≈ 53 RPM con PWM 255: con 60 (sesión 55) el lazo de
+// RPM se quedaba saturado y sin margen para equilibrar (sesión 64). 45 deja ≈ 15 % de margen.
+const float RPM_REF_MAX = 45.0f;             // [RPM]
 const float RPM_FF_BLEND = 1.0f;             // [RPM] la prealimentación crece desde 0 hasta esta |r|
 
 // ===================== Posición, velocidad y rumbo (M4) ========
@@ -194,6 +199,71 @@ const float HOME_GAIN = 0.5f;                // «Volver al inicio»: v = −HOM
 const float WHEEL_RADIUS_M = 0.0325f;        // Radio de rueda medido (rueda de 6.5 cm): posición en cm
 const float YAW_BIAS_TAU_S = 3.0f;           // Aprendizaje de la deriva de ω_z con el robot quieto
 
+// ===================== MODELO DE LOS MOTORES (2026-11) =========
+// Identificación con el motor izquierdo nuevo (repositorio Identificacion_motor_DC,
+// resultados/parametros_motor_Profesor_v3.json, batería 7.51 V). Recta por sentido:
+// RPM ≈ K·PWM − N0. Allá las ruedas están rotuladas al revés (su «L» es el motor del canal A,
+// PWM en GPIO 5, encoder 3/46, que aquí es la DERECHA): los valores se asignaron por pines.
+struct WheelModel
+{
+  float kFwd, n0Fwd;   // adelante: [RPM/PWM], [RPM]
+  float kBack, n0Back; // atrás
+  float tauS;          // constante de tiempo [s]
+  float cpr;           // cuentas por vuelta de rueda
+};
+const WheelModel WHEEL_L = {0.24194f, 2.06852f, 0.26134f, 2.51947f, 0.02038f, CPR_WHEEL_L};
+const WheelModel WHEEL_R = {0.25822f, 1.88120f, 0.26156f, 1.88786f, 0.01993f, CPR_WHEEL_R};
+
+// ===================== StateFeedback (realimentación de estados) =
+// La misma ley de RpmCascade, α = Kθ·θ + Kω·θ' + Kv·(v − v_ref) + Kx·(x − x_ref), con lo que el
+// robot ya permite al tener los dos encoders (state_feedback.h):
+//  - cada rueda con su lazo de RPM y su modelo por sentido (PI por cancelación de polo, λ);
+//  - x = promedio de las dos ruedas; el giro es una diferencia de RPM entre ruedas y el rumbo se
+//    sostiene con la odometría (no depende del signo del giroscopio);
+//  - el error de posición está acotado y θ0 se corrige solo con el robot quieto.
+// Ganancias por ubicación de polos en −6, −6.5, −1.5 y −2 rad/s (taller2_diseno.ipynb, a = 54.3 1/s²,
+// b = 0.293), probadas en el robot el 2026-11-20: θ con 0.5° de desviación estándar.
+const float SF_K_THETA = 80.84f;             // [RPM/s por °]
+const float SF_K_OMEGA = 10.92f;             // [RPM/s por °/s]
+const float SF_K_V = 3.21f;                  // [1/s]
+const float SF_K_X = 129.38f;                // [RPM/s por vuelta]
+const float SF_LAMBDA_MS = 50.0f;            // λ del lazo de RPM: constante de tiempo en lazo cerrado
+// Rumbo por odometría: RPM de diferencia por grado de error de rumbo. 1 RPM de diferencia por rueda
+// son 3.4 °/s de giro: con 0.6 el rumbo se corrige con una constante de tiempo de ≈ 0.5 s.
+const float SF_K_PSI = 0.6f;                 // [RPM/°]
+// Corrección automática de θ0 con el robot quieto: θ0 se mueve en contra del error de posición.
+// 1° de error en θ0 deja al robot a Kθ/Kx = 0.62 vueltas (12.7 cm) de su sitio; con 0.5 lo
+// recupera con una constante de tiempo de ≈ 3 s, cinco veces más lenta que los polos de posición.
+const float SF_K_TRIM = 0.5f;                // [°/s por vuelta] (0 = apagada)
+const float SF_TRIM_MAX = 4.0f;              // Tope de la corrección de θ0 [°]
+// El error de posición que entra a la ley se acota: si al robot lo empujan o se queda atrás, no
+// pide una aceleración enorme para volver (sesión 64: 2 vueltas de error = 275 RPM/s y RPM al tope).
+// Lo que pase de este valor se descuenta de la referencia: el robot «cede» ese terreno.
+const float SF_X_ERR_MAX = 1.0f;             // [vueltas] (≈ 20 cm)
+const float SF_TURN_MAX_RPM = 12.0f;         // Tope de la diferencia de RPM por rueda al girar
+const float SF_ANGLE_FILTER_TAU_S = 0.5f;    // Filtro complementario con esta estructura (el del diseño)
+const float TRACK_WIDTH_M = 0.116f;          // Vía: distancia entre los centros de las ruedas
+
+// ===================== VIGILANCIA DE ENCODERS ===================
+// Con PWM aplicado y sin pulsos, el lazo de RPM queda ciego: el robot se sostiene mal y, al
+// volver los pulsos, se embala (sesión 64: los dos encoders en 0 durante 9 min). Sólo en las
+// estructuras con lazo de RPM. Al detectar una falla el robot queda en parada de emergencia y
+// avisa por la consola. Tres comprobaciones por rueda:
+//  1. Ventana larga: en ENC_WATCH_WINDOW_MS el |PWM| medio fue ≥ ENC_WATCH_MEAN_PWM y el encoder
+//     recorrió menos de ENC_WATCH_COUNTS. Es la que detecta la falla con el robot equilibrando
+//     quieto (PWM bajo que cambia de signo). La zona muerta es de 10 a 20 de PWM: con 30 de media
+//     una rueda sana siempre se mueve.
+//  2. Racha: |PWM| ≥ ENC_WATCH_PWM en un sentido durante ENC_WATCH_MS sin cuentas (reacción
+//     rápida; a PWM 90 una rueda libre da ≈ 350 cuentas en 400 ms).
+//  3. Sentido: durante una racha la rueda avanza más de ENC_WATCH_REVERSE_COUNTS (0.12 vueltas)
+//     en contra del PWM: el signo del encoder o del motor está al revés.
+const uint32_t ENC_WATCH_WINDOW_MS = 1500;
+const float ENC_WATCH_MEAN_PWM = 30.0f;
+const float ENC_WATCH_PWM = 90.0f;
+const uint32_t ENC_WATCH_MS = 400;
+const int32_t ENC_WATCH_COUNTS = 8;
+const int32_t ENC_WATCH_REVERSE_COUNTS = 300;
+
 // ===================== PRUEBA DE ZONA MUERTA ('d' por Serial) ==
 const int DEADBAND_TEST_MAX_PWM = 120;       // PWM máximo de la rampa
 const uint32_t DEADBAND_TEST_STEP_MS = 80;   // Tiempo en cada escalón de PWM
@@ -215,11 +285,12 @@ enum class ControlStructure
 {
   AngleOuter,
   SpeedOuter,
-  RpmCascade // M3: ángulo → aceleración de rueda → ∫ → RPM deseada → lazo de RPM (M2) → PWM
+  RpmCascade, // M3: ángulo → aceleración de rueda → ∫ → RPM deseada → lazo de RPM (M2) → PWM
+  StateFeedback // Realimentación de estados sobre los dos lazos de RPM (state_feedback.h)
 };
-// Desde fw 0.8.1 el robot arranca con RpmCascade (M3): equilibra mejor que SpeedOuter. Ojo: si
-// hay parámetros guardados en NVS, mandan ellos (también la estructura).
-const ControlStructure CONTROL_STRUCTURE = ControlStructure::RpmCascade;
+// Desde fw 0.10.0 el robot arranca con StateFeedback. Ojo: si hay parámetros guardados en NVS,
+// mandan ellos (también la estructura), salvo al migrar de un firmware anterior (params.cpp).
+const ControlStructure CONTROL_STRUCTURE = ControlStructure::StateFeedback;
 
 // --- Sólo SpeedOuter ---
 // PWM = ANGLE_LOOP_PWM_GAIN · (Kp_angle·e + Kd_angle·de/dt). Igual a Kp_speed de la estructura

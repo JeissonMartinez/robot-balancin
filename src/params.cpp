@@ -3,11 +3,13 @@
 #include <stddef.h>
 
 // Cambiar si se modifica la estructura Params: invalida lo guardado en NVS.
-static const uint16_t PARAMS_LAYOUT_VERSION = 3;
+static const uint16_t PARAMS_LAYOUT_VERSION = 4;
 // Los campos nuevos se agregan siempre al final: un blob de un layout anterior es un prefijo
 // válido del actual. Tamaño de cada layout = posición del primer campo del siguiente.
-//   layout 1 (fw ≤ 0.7.x) termina en useGyroDerivative; layout 2 (fw 0.8.x) en rpmRefTauMs.
-static const size_t LAYOUT_SIZES[] = {0, offsetof(Params, cascadeSign), offsetof(Params, kX)};
+//   layout 1 (fw ≤ 0.7.x) termina en useGyroDerivative; layout 2 (fw 0.8.x) en rpmRefTauMs;
+//   layout 3 (fw 0.9.x) en rRefMax.
+static const size_t LAYOUT_SIZES[] = {0, offsetof(Params, cascadeSign), offsetof(Params, kX),
+                                      offsetof(Params, sfKTheta)};
 
 enum class ParamType : uint8_t
 {
@@ -31,7 +33,7 @@ struct ParamDesc
 #define P(field) offsetof(Params, field)
 
 static const ParamDesc DESCS[] = {
-    {"structure", ParamType::Structure, P(structure), 0, 2, "", "Estructura de control (SpeedOuter / AngleOuter / RpmCascade). Reinicia el controlador."},
+    {"structure", ParamType::Structure, P(structure), 0, 3, "", "Estructura de control (SpeedOuter / AngleOuter / RpmCascade / StateFeedback). Reinicia el controlador."},
     {"setpoint_angle", ParamType::Float, P(setpointAngle), -10, 10, "°", "Referencia del lazo de ángulo."},
     {"kp_min", ParamType::Float, P(kpMin), 0, 150, "", "Kp mínima que puede elegir la RN."},
     {"kp_max", ParamType::Float, P(kpMax), 0, 150, "", "Kp máxima que puede elegir la RN (= kp_min: Kp fija)."},
@@ -52,24 +54,31 @@ static const ParamDesc DESCS[] = {
     {"rearm_angle", ParamType::Float, P(rearmAngle), 1, 15, "°", "Ángulo de reactivación del control."},
     {"mpu_dlpf", ParamType::Int, P(mpuDlpfMode), 0, 6, "", "Filtro del MPU6050: 0=256, 1=188, 2=98, 3=42, 4=20, 5=10, 6=5 Hz."},
     {"gyro_deriv", ParamType::Bool, P(useGyroDerivative), 0, 1, "", "Derivada con el giroscopio (-ω) en vez de diferenciar el error."},
-    {"cascade_sign", ParamType::Sign, P(cascadeSign), -1, 1, "", "Signo del lazo de ángulo (RpmCascade): -1 = inclinado adelante (θ < 0) acelera adelante."},
+    {"cascade_sign", ParamType::Sign, P(cascadeSign), -1, 1, "", "Signo del ángulo (RpmCascade y StateFeedback): -1 = el ángulo es negativo con el robot inclinado hacia adelante."},
     {"k_theta", ParamType::Float, P(kTheta), 0, 400, "RPM/s/°", "Aceleración de rueda por grado de error (RpmCascade)."},
     {"k_omega", ParamType::Float, P(kOmega), 0, 40, "RPM/s/(°/s)", "Aceleración de rueda por °/s del giroscopio (RpmCascade)."},
     {"k_vel", ParamType::Float, P(kVel), 0, 10, "1/s", "Término de velocidad: acelera en el sentido de la marcha para inclinarse y frenar (RpmCascade)."},
-    {"rpm_ref_max", ParamType::Float, P(rpmRefMax), 5, 60, "RPM", "Tope de la RPM deseada (RpmCascade)."},
+    {"rpm_ref_max", ParamType::Float, P(rpmRefMax), 5, 60, "RPM", "Tope de la RPM deseada. Dejar margen bajo la RPM máxima del motor (≈ 53 a 7.5 V)."},
     {"rpm_kp", ParamType::Float, P(rpmKp), 0, 20, "PWM/RPM", "Proporcional del lazo de RPM (RpmCascade)."},
     {"rpm_ki", ParamType::Float, P(rpmKi), 0, 2000, "PWM/(RPM·s)", "Integral del lazo de RPM (RpmCascade)."},
     {"rpm_ff_k", ParamType::Float, P(rpmFfK), 0.05, 1, "RPM/PWM", "Prealimentación: pendiente de la recta RPM–PWM (M0)."},
     {"rpm_ff_b", ParamType::Float, P(rpmFfB), 0, 20, "RPM", "Prealimentación: desplazamiento de la recta (zona muerta)."},
-    {"rpm_win", ParamType::Int, P(rpmWinMs), 5, 40, "ms", "Ventana de medición de la RPM (múltiplo de 5 ms)."},
+    {"rpm_win", ParamType::Int, P(rpmWinMs), 5, 40, "ms", "Ventana de medición de la RPM (múltiplo de 5 ms). RpmCascade y StateFeedback."},
     {"rpm_ref_tau", ParamType::Int, P(rpmRefTauMs), 0, 100, "ms", "Modelo de referencia del lazo de RPM (0 = sin modelo)."},
     {"k_x", ParamType::Float, P(kX), 0, 200, "RPM/s/vuelta", "Término de posición: devuelve el robot a su sitio (mismo sentido que el desplazamiento)."},
     {"v_ref_max", ParamType::Float, P(vRefMax), 0, 40, "RPM", "Velocidad máxima que se puede pedir al conducir."},
     {"v_accel", ParamType::Float, P(vAccel), 1, 100, "RPM/s", "Rampa de la velocidad pedida."},
     {"k_psi", ParamType::Float, P(kPsi), 0, 40, "PWM/°", "Rumbo: corrección del izquierdo por grado de desvío."},
     {"k_r", ParamType::Float, P(kR), 0, 20, "PWM/(°/s)", "Rumbo: corrección del izquierdo por °/s de giro no pedido."},
-    {"yaw_sign", ParamType::Sign, P(yawSign), -1, 1, "", "Signo de la corrección de rumbo (verificar: si el robot gira cada vez más, invertir)."},
+    {"yaw_sign", ParamType::Sign, P(yawSign), -1, 1, "", "RpmCascade: signo de la corrección de rumbo (si gira cada vez más, invertir). StateFeedback: invierte el sentido del giro."},
     {"r_ref_max", ParamType::Float, P(rRefMax), 0, 90, "°/s", "Giro máximo que se puede pedir al conducir."},
+    {"sf_k_theta", ParamType::Float, P(sfKTheta), 0, 300, "RPM/s/°", "Kθ: aceleración de rueda por grado de inclinación (StateFeedback)."},
+    {"sf_k_omega", ParamType::Float, P(sfKOmega), 0, 40, "RPM/s/(°/s)", "Kω: aceleración de rueda por °/s de inclinación (StateFeedback)."},
+    {"sf_k_v", ParamType::Float, P(sfKV), 0, 10, "1/s", "Kv: término de velocidad, en el sentido de la marcha (StateFeedback)."},
+    {"sf_k_x", ParamType::Float, P(sfKX), 0, 300, "RPM/s/vuelta", "Kx: término de posición, en el sentido del desplazamiento (StateFeedback)."},
+    {"sf_lambda", ParamType::Float, P(sfLambdaMs), 20, 200, "ms", "λ del lazo de RPM de cada rueda: menor = lazo más rápido (StateFeedback)."},
+    {"sf_k_psi", ParamType::Float, P(sfKPsi), 0, 3, "RPM/°", "Rumbo: diferencia de RPM entre ruedas por grado de desvío, con la odometría (StateFeedback)."},
+    {"sf_k_trim", ParamType::Float, P(sfKTrim), 0, 3, "°/s/vuelta", "Corrección automática de θ0 con el robot quieto (0 = apagada). StateFeedback."},
 };
 static const size_t N_DESCS = sizeof(DESCS) / sizeof(DESCS[0]);
 
@@ -134,6 +143,8 @@ const char *structureName(ControlStructure s)
     return "SpeedOuter";
   case ControlStructure::RpmCascade:
     return "RpmCascade";
+  case ControlStructure::StateFeedback:
+    return "StateFeedback";
   default:
     return "AngleOuter";
   }
@@ -147,6 +158,8 @@ static bool parseStructure(const char *name, ControlStructure &out)
     out = ControlStructure::AngleOuter;
   else if (strcmp(name, "RpmCascade") == 0)
     out = ControlStructure::RpmCascade;
+  else if (strcmp(name, "StateFeedback") == 0)
+    out = ControlStructure::StateFeedback;
   else
     return false;
   return true;
@@ -225,6 +238,13 @@ Params paramsFactory()
   p.kR = K_R;
   p.yawSign = YAW_SIGN;
   p.rRefMax = R_REF_MAX;
+  p.sfKTheta = SF_K_THETA;
+  p.sfKOmega = SF_K_OMEGA;
+  p.sfKV = SF_K_V;
+  p.sfKX = SF_K_X;
+  p.sfLambdaMs = SF_LAMBDA_MS;
+  p.sfKPsi = SF_K_PSI;
+  p.sfKTrim = SF_K_TRIM;
   return p;
 }
 
@@ -257,10 +277,14 @@ void paramsInit()
     uint8_t raw[sizeof(Params)];
     prefs.getBytes("blob", raw, len);
     memcpy(&stored, raw, take);
-    // Lo guardado con fw ≤ 0.8.0 no conocía RpmCascade como estructura por defecto: al migrar,
-    // la estructura toma el valor de fábrica. Al guardar de nuevo ya queda la elegida.
-    if (layout < 3)
+    // Lo guardado con un firmware anterior no conocía la estructura por defecto de éste: al
+    // migrar, la estructura toma el valor de fábrica. Al guardar de nuevo ya queda la elegida.
+    // El tope de la RPM deseada guardado (60) saturaba el lazo de RPM: se baja al de fábrica.
+    if (layout < PARAMS_LAYOUT_VERSION)
+    {
       stored.structure = CONTROL_STRUCTURE;
+      stored.rpmRefMax = min(stored.rpmRefMax, RPM_REF_MAX);
+    }
     String err;
     if (validate(stored, err))
     {
@@ -308,7 +332,7 @@ bool paramsApplyJson(JsonObjectConst in, String &err)
       ControlStructure s;
       if (!v.is<const char *>() || !parseStructure(v.as<const char *>(), s))
       {
-        err = String(d->key) + " debe ser \"SpeedOuter\", \"AngleOuter\" o \"RpmCascade\"";
+        err = String(d->key) + " debe ser \"SpeedOuter\", \"AngleOuter\", \"RpmCascade\" o \"StateFeedback\"";
         return false;
       }
       writeField(cand, *d, (float)(int)s);
@@ -415,6 +439,7 @@ void paramsSchemaToJson(JsonArray out)
       opts.add("SpeedOuter");
       opts.add("AngleOuter");
       opts.add("RpmCascade");
+      opts.add("StateFeedback");
     }
     else
     {

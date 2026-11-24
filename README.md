@@ -4,7 +4,8 @@
 
 Firmware y laboratorio web para un **robot balancín** (péndulo invertido sobre dos ruedas) basado en **ESP32-S3**.
 
-- **Control en cascada `RpmCascade`** (por defecto desde fw 0.8.1): lazo de RPM de cada rueda → lazo de ángulo → lazo de posición, velocidad y rumbo. El robot se equilibra, vuelve a su sitio y se puede conducir.
+- **Realimentación de estados `StateFeedback`** (por defecto desde fw 0.10.0): un lazo de RPM por rueda con el modelo identificado de cada motor, y una ley α = Kθ·θ + Kω·θ' + Kv·v + Kx·x diseñada por ubicación de polos. Se equilibra, vuelve a su sitio, se conduce y gira con la odometría de las dos ruedas.
+- **Control en cascada `RpmCascade`** (por defecto de fw 0.8.1 a 0.9.1; sigue disponible): lazo de RPM de cada rueda → lazo de ángulo → lazo de posición, velocidad y rumbo. El robot se equilibra, vuelve a su sitio y se puede conducir.
 - Las estructuras anteriores (`SpeedOuter`, `AngleOuter`, con una **red neuronal** que ajusta `Kp`) siguen disponibles para comparar.
 - **HMI web** (carpeta `hmi/`): trazas en vivo, parámetros, banco de motores, conducción e historial, desde el PC, la tablet o el celular.
 
@@ -51,7 +52,7 @@ git checkout feat/fw-cascada-rpm
    ```bash
    pio device monitor
    ```
-   Al arrancar imprime la versión, de dónde salen los parámetros y la estructura de control. Debe decir `RpmCascade`.
+   Al arrancar imprime la versión, de dónde salen los parámetros y la estructura de control. Debe decir `StateFeedback`.
 2. Si nunca se calibró la IMU (el arranque dice «No existe calibración guardada»): pon el robot **quieto y vertical** y pulsa el botón de calibración (o la tecla `c` en el monitor).
 
 ### 4. Usarlo sin la HMI
@@ -60,7 +61,7 @@ git checkout feat/fw-cascada-rpm
 2. Ponlo vertical en el piso, sosténlo suave y suéltalo: el control se activa solo cuando el ángulo baja de 5° y el robot se equilibra y se queda en su sitio.
 3. Si se cae (más de 40°), los motores se apagan. Vuelve a ponerlo vertical para reactivarlo.
 
-Si no arranca en `RpmCascade` (por ejemplo, tenía guardados parámetros de otra versión), vuelve a los valores de fábrica y guárdalos. En el monitor serie (paso 3), pega estas dos líneas, una a la vez:
+Si no arranca en `StateFeedback` (por ejemplo, tenía guardados parámetros de otra versión), vuelve a los valores de fábrica y guárdalos. En el monitor serie (paso 3), pega estas dos líneas, una a la vez:
 
 ```
 {"type":"cmd","id":1,"cmd":"defaults"}
@@ -109,7 +110,8 @@ Más detalle en [hmi/README.md](hmi/README.md).
 | No compila: falta `Network.h` o errores en `mqtt_link.cpp` | Usa la plataforma fija de `platformio.ini` (`espressif32@6.12.0`); no la cambies por pioarduino. |
 | La HMI se ve vieja después de actualizar | Recarga sin caché (Safari ⌥⌘R, Chrome Ctrl+Shift+R) y reinicia `hmi/iniciar.sh`. |
 | No aparece la red `Balancin-XXXX` | El robot está configurado en tu red local: tecla `w` en el monitor para ver dónde está, o cámbialo en la tarjeta «WiFi del robot» de la HMI. |
-| No arranca en `RpmCascade` | Hay parámetros guardados de otra versión: `defaults` + `save` (paso 4) o «Guardar en el robot» desde la HMI. |
+| El robot queda en «Parada» y el registro dice `FALLA: el encoder … no cuenta` | Con PWM aplicado un encoder no entrega pulsos. Revisar su conector y su alimentación; en la pestaña **Motores** el PWM positivo debe dar RPM positiva en las dos ruedas. Luego **Armar**. |
+| No arranca en `StateFeedback` | Hay parámetros guardados de otra versión: `defaults` + `save` (paso 4) o «Guardar en el robot» desde la HMI. |
 | El robot se queda equilibrado pero desplazado | El ángulo de equilibrio (`setpoint_angle`, −2° de fábrica) no coincide con el real: ajústalo en la HMI hasta que quede en su sitio. |
 
 ---
@@ -117,13 +119,14 @@ Más detalle en [hmi/README.md](hmi/README.md).
 ## ✨ Características principales
 
 - 🦾 **Tres estructuras de control** que se eligen en ejecución (parámetro `structure`), sin perder los parámetros de ninguna:
-  - **`RpmCascade`** (por defecto desde fw 0.8.1): el lazo de ángulo pide aceleración de rueda, que se integra en la RPM deseada de un lazo de RPM (prealimentación + PI). Suma términos de posición y velocidad para volver a su sitio y conducir, y corrige el rumbo con el giroscopio. Corre a 200 Hz.
+  - **`StateFeedback`** (por defecto desde fw 0.10.0): realimentación de estados sobre los dos lazos de RPM. Cada rueda tiene su lazo (prealimentación por sentido + PI por cancelación de polo) con el modelo identificado de su motor. La posición es el promedio de las dos ruedas, el giro es una diferencia de RPM entre ruedas y el rumbo se sostiene con la odometría. Acota el error de posición y corrige θ0 con el robot quieto. Corre a 200 Hz.
+  - `RpmCascade` (por defecto de fw 0.8.1 a 0.9.1): el lazo de ángulo pide aceleración de rueda, que se integra en la RPM deseada de un lazo de RPM (prealimentación + PI). Suma términos de posición y velocidad para volver a su sitio y conducir, y corrige el rumbo con el giroscopio. Corre a 200 Hz.
   - `SpeedOuter` (por defecto hasta fw 0.8.0; desde 0.8.1 arranca `RpmCascade`): estructura estándar de balancín. Un PI de velocidad fija el ángulo deseado y un PD de ángulo genera el PWM. Mantiene el robot en su sitio.
   - `AngleOuter`: estructura original. Un PID de ángulo genera una referencia de velocidad y un PI de velocidad genera el PWM.
 - 🧠 **Red neuronal** (3-3-1, librería local `Neural_Networks_FF`) que adapta `Kp` entre `KP_MIN` y `KP_MAX`. Si ambos valen lo mismo, `Kp` queda fija.
 - 📐 **Ángulo** con filtro complementario (0.98 giroscopio / 0.02 acelerómetro) y el filtro pasa-bajas interno del MPU6050 a 42 Hz.
 - ⚙️ **Zona muerta de motores** compensada de forma continua (sin saltos en PWM = 0), con una prueba automática para medirla.
-- 🕒 **FreeRTOS**: `TaskBalanceo` en el núcleo 1 (200 Hz en `RpmCascade`, 50 Hz en las otras), con período fijo (`vTaskDelayUntil`) y `dt` medido. Telemetría a 50 Hz.
+- 🕒 **FreeRTOS**: `TaskBalanceo` en el núcleo 1 (200 Hz en `StateFeedback` y `RpmCascade`, 50 Hz en las otras), con período fijo (`vTaskDelayUntil`) y `dt` medido. Telemetría a 50 Hz.
 - 🕹️ **Conducción** (fw 0.9.0): comando `drive` (velocidad y giro) que se vence en 1 s si no se renueva; desde la HMI con botones o flechas.
 - 🛡️ **Seguridad**: motores apagados si |ángulo| > 40°; se reactivan con el robot vertical (|ángulo| < 5°).
 - 💾 **Calibración persistente** de la MPU en memoria no volátil (NVS), sin interrumpir una lectura I2C.
@@ -253,6 +256,8 @@ Los motorreductores (1:119) se comportan casi como fuentes de velocidad. Con el 
 | `protocol.h/.cpp` | Protocolo con la HMI: comandos JSON, respuestas y formato de telemetría (`docs/hmi/PROTOCOLO.md` (documentación interna)). |
 | `encoders.h/.cpp` | Encoders con el contador por hardware (PCNT) en cuadratura x4 y filtro de glitches; RPM filtradas; flancos por canal y nivel de los pines para el diagnóstico. |
 | `rpm_loop.h/.cpp` | Lazo de RPM de una rueda: prealimentación + PI con modelo de referencia (lo usan el banco y `RpmCascade`). |
+| `state_feedback.h/.cpp` | Estructura `StateFeedback`: realimentación de estados sobre un lazo de RPM por rueda (200 Hz). |
+| `drive.h/.cpp` | Mando de conducción (comando `drive`) compartido por `StateFeedback` y `RpmCascade`. |
 | `rpm_cascade.h/.cpp` | Estructura `RpmCascade`: el lazo de ángulo pide aceleración de rueda, que se integra en la RPM deseada del lazo de RPM (200 Hz). |
 | `bench.h/.cpp` | Banco de motores: con el control en pausa, PWM manual por motor y ensayos de tramos `[PWM, ms]` muestreados cada 1–20 ms en RAM. |
 | `motors.h/.cpp` | PWM LEDC, driver TB6612FNG y compensación de zona muerta. |
@@ -272,7 +277,10 @@ Los valores de `config.h` son los **de fábrica**. En ejecución se cambian con 
 
 | Clave | Constante (`config.h`) | Fábrica | Qué hace |
 |---|---|---|---|
-| `structure` | `CONTROL_STRUCTURE` | `RpmCascade` | Estructura de control activa (`RpmCascade` / `SpeedOuter` / `AngleOuter`). |
+| `structure` | `CONTROL_STRUCTURE` | `StateFeedback` | Estructura de control activa (`StateFeedback` / `RpmCascade` / `SpeedOuter` / `AngleOuter`). |
+| `sf_k_theta`, `sf_k_omega` | `SF_K_THETA`, `SF_K_OMEGA` | 80.84 / 10.92 | `StateFeedback`: aceleración de rueda por grado y por °/s de inclinación. |
+| `sf_k_v`, `sf_k_x` | `SF_K_V`, `SF_K_X` | 3.21 / 129.38 | `StateFeedback`: términos de velocidad y de posición. |
+| `sf_lambda`, `sf_k_psi`, `sf_k_trim` | `SF_LAMBDA_MS`, `SF_K_PSI`, `SF_K_TRIM` | 50 / 0.6 / 0.5 | `StateFeedback`: λ del lazo de RPM, rumbo por odometría y corrección automática de θ0. |
 | `setpoint_angle` | `SETPOINT_ANGLE` | −2° | Ángulo de equilibrio (depende de la calibración de la IMU). |
 | `k_theta`, `k_omega` | `K_THETA`, `K_OMEGA` | 42.4 / 8 | `RpmCascade`: aceleración de rueda por grado y por °/s. |
 | `k_vel`, `k_x` | `K_VEL`, `K_X` | 2 / 152.4 | `RpmCascade`: términos de velocidad y de posición. |

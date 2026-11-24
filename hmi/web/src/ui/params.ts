@@ -16,8 +16,9 @@
 import type { Gateway } from '../core/gateway';
 import type { ParamDesc, Params } from '../core/protocol';
 import {
-  GROUPS, appliesTo, decimalsFor, formatValue, sameValue, stepFor, uiFor, uiOrder, validate,
+  ENUM_LABELS, GROUPS, appliesTo, decimalsFor, formatValue, sameValue, stepFor, uiFor, uiOrder, validate, visibleAt,
 } from '../core/paramspec';
+import type { ParamLevel } from '../core/paramspec';
 import { confirmDialog, escapeHtml } from './dialog';
 
 type Value = Params[string];
@@ -45,6 +46,12 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
   const controls = new Map<string, Control>();
   let live = store('params.vivo') !== 'no';
   let busy = false;
+  const LEVELS: [ParamLevel, string, string][] = [
+    ['esenciales', 'Esenciales', 'Sólo lo que se toca al sintonizar la estructura activa'],
+    ['avanzados', 'Avanzados', 'Todos los parámetros de la estructura activa'],
+    ['todos', 'Todos', 'También los de las otras estructuras (sin efecto ahora)'],
+  ];
+  let level: ParamLevel = (LEVELS.find(([k]) => k === store('params.nivel'))?.[0] ?? 'esenciales') as ParamLevel;
 
   headExtra.innerHTML = `
     <span class="par-estado" id="parEstado" aria-live="polite"></span>
@@ -68,6 +75,8 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
 
   root.innerHTML = `
     <div class="params-empty muted">Conectar el robot para ver sus parámetros.</div>
+    <div class="seg params-nivel" id="parNivel" role="group" aria-label="Nivel de detalle" hidden>${LEVELS
+      .map(([k, t, tip]) => `<button type="button" data-nivel="${k}" title="${tip}">${t}</button>`).join('')}</div>
     <div class="params-bar" hidden>
       <span class="params-msg" id="parMsg"></span>
       <button class="btn small" id="btnDescartar" type="button">Descartar</button>
@@ -87,6 +96,13 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
   const foot = root.querySelector<HTMLElement>('.params-foot')!;
   const btnApply = root.querySelector<HTMLButtonElement>('#btnAplicar')!;
   const btnDiscard = root.querySelector<HTMLButtonElement>('#btnDescartar')!;
+  const levelEl = root.querySelector<HTMLElement>('#parNivel')!;
+  levelEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
+    b.addEventListener('click', () => {
+      level = b.dataset.nivel as ParamLevel;
+      store('params.nivel', level);
+      refresh();
+    }));
 
   const connected = () => gw.linkUp && gw.status?.state === 'connected';
   const structure = () => (pending.get('structure') ?? robot.structure) as string | undefined;
@@ -106,7 +122,9 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
       const det = document.createElement('details');
       det.className = 'grupo';
       det.open = store(`params.grupo.${g}`) !== 'cerrado';
-      det.addEventListener('toggle', () => store(`params.grupo.${g}`, det.open ? 'abierto' : 'cerrado'));
+      det.dataset.g = g;
+      // En «Esenciales» los grupos van abiertos y sin marco: ese estado no se guarda
+      det.addEventListener('toggle', () => level !== 'esenciales' && store(`params.grupo.${g}`, det.open ? 'abierto' : 'cerrado'));
       det.innerHTML = `<summary>${g}<span class="n"></span></summary><div class="grupo-body"></div>`;
       const body = det.querySelector<HTMLElement>('.grupo-body')!;
       for (const d of items) {
@@ -170,6 +188,21 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
       el.innerHTML = `${head}<select class="sel" aria-label="${escapeHtml(ui.label)}">${opts}</select>${reset}${note}`;
       const sel = el.querySelector<HTMLSelectElement>('select')!;
       sel.addEventListener('change', () => stage(d.key, Number(sel.value), true));
+      bindReset(el, d);
+      return {
+        d, root: el,
+        set(v) { sel.value = String(v); },
+        enable(on) { sel.disabled = !on; },
+      };
+    }
+
+    // enum con muchas opciones (la estructura): selector con nombres legibles
+    if (d.type === 'enum' && (d.options?.length ?? 0) > 3) {
+      const names = ENUM_LABELS[d.key] ?? {};
+      const opts = (d.options ?? []).map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(names[o] ?? o)}</option>`).join('');
+      el.innerHTML = `${head}<select class="sel" aria-label="${escapeHtml(ui.label)}">${opts}</select>${reset}${note}`;
+      const sel = el.querySelector<HTMLSelectElement>('select')!;
+      sel.addEventListener('change', () => stage(d.key, sel.value, true));
       bindReset(el, d);
       return {
         d, root: el,
@@ -285,6 +318,9 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
     const has = schema.length > 0;
     empty.hidden = has;
     foot.hidden = !has;
+    levelEl.hidden = !has;
+    levelEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nivel === level)));
+    groupsEl.classList.toggle('plano', level === 'esenciales');
     const on = connected();
     const st = structure();
     const merged = { ...robot, ...Object.fromEntries(pending) };
@@ -297,6 +333,8 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
       const ui = uiFor(c.d);
       c.root.classList.toggle('pendiente', pending.has(key));
       c.root.classList.toggle('modificado', robot[key] !== undefined && !sameValue(robot[key], c.d.def));
+      // Un cambio sin aplicar o rechazado no se esconde al cambiar de nivel
+      c.root.hidden = !visibleAt(ui, st, level) && !pending.has(key) && !rejected.has(key);
       const unused = !appliesTo(ui, st);
       c.root.classList.toggle('sin-uso', unused);
       c.root.querySelector('.only')!.textContent = unused ? ` Sin efecto con ${st}.` : '';
@@ -305,7 +343,9 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
       c.root.querySelector('.err-msg')!.textContent = err ? ` ${err}.` : '';
       (c.root.querySelector('.reset') as HTMLButtonElement).disabled = !on || sameValue(v, c.d.def);
     }
-    groupsEl.querySelectorAll('details.grupo').forEach((det) => {
+    groupsEl.querySelectorAll<HTMLDetailsElement>('details.grupo').forEach((det) => {
+      det.hidden = !det.querySelector('.ctl:not([hidden])');
+      det.open = level === 'esenciales' || store(`params.grupo.${det.dataset.g}`) !== 'cerrado';
       const n = det.querySelectorAll('.ctl.pendiente').length;
       det.querySelector('.n')!.textContent = n ? `${n} sin aplicar` : '';
     });

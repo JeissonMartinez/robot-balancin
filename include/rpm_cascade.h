@@ -20,6 +20,7 @@
 #pragma once
 #include <Arduino.h>
 #include "params.h"
+#include "drive.h"
 
 /** Valores internos del último paso, para la telemetría. */
 struct CascadeState
@@ -32,7 +33,8 @@ struct CascadeState
   float vRef;    // velocidad pedida (con rampa) [RPM]
   float psi, psiRef; // rumbo y referencia [°]
   float yawRate; // ω_z [°/s]
-  float dL;      // corrección del izquierdo [PWM]
+  float dL;      // corrección del izquierdo [PWM]; en StateFeedback, diferencia de RPM por rueda al girar
+  float trim;    // corrección automática de θ0 [°] (sólo StateFeedback)
 };
 
 /** PWM de cada rueda. */
@@ -54,12 +56,3 @@ CascadeOutput rpmCascadeStep(const Params &p, float angle, float rate, float yaw
 
 /** Estado del último paso. */
 CascadeState rpmCascadeState();
-
-/** Conducción: velocidad [RPM] y giro [°/s] pedidos; cancela «volver al inicio». Llamar desde loop(). */
-void driveCommand(float vRpm, float rDps);
-
-/** «Volver al inicio»: lleva x_ref a 0 con velocidad limitada. */
-void driveHome();
-
-/** Estado de la conducción para el ack: v y r pedidos, si va al inicio. */
-void driveStatus(float &v, float &r, bool &home);

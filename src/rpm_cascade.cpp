@@ -2,6 +2,7 @@
 #include "config.h"
 #include "encoders.h"
 #include "rpm_loop.h"
+#include "drive.h"
 #include <esp_timer.h>
 
 namespace
@@ -19,12 +20,6 @@ bool haveOrigin = false;
 int32_t c0 = 0;               // cuentas al re-armar (origen de x)
 float x = 0, xRef = 0, vRef = 0; // vueltas, vueltas, RPM
 float psi = 0, psiRef = 0, rRef = 0, yaw = 0, dL = 0;
-
-// --- Mando de conducción: lo escribe loop(), lo lee TaskBalanceo ---
-portMUX_TYPE driveMux = portMUX_INITIALIZER_UNLOCKED;
-float vCmd = 0, rCmd = 0;
-uint32_t cmdMs = 0;
-bool homing = false;
 
 float approach(float cur, float target, float step)
 {
@@ -44,37 +39,7 @@ void rpmCascadeReset()
   haveOrigin = false;
   x = xRef = vRef = 0;
   psi = psiRef = rRef = dL = 0;
-  portENTER_CRITICAL(&driveMux);
-  vCmd = rCmd = 0;
-  homing = false;
-  portEXIT_CRITICAL(&driveMux);
-}
-
-void driveCommand(float vRpm, float rDps)
-{
-  portENTER_CRITICAL(&driveMux);
-  vCmd = vRpm;
-  rCmd = rDps;
-  homing = false;
-  cmdMs = millis();
-  portEXIT_CRITICAL(&driveMux);
-}
-
-void driveHome()
-{
-  portENTER_CRITICAL(&driveMux);
-  vCmd = rCmd = 0;
-  homing = true;
-  portEXIT_CRITICAL(&driveMux);
-}
-
-void driveStatus(float &v, float &r, bool &home)
-{
-  portENTER_CRITICAL(&driveMux);
-  v = vCmd;
-  r = rCmd;
-  home = homing;
-  portEXIT_CRITICAL(&driveMux);
+  driveReset();
 }
 
 CascadeOutput rpmCascadeStep(const Params &p, float angle, float rate, float yawRate, uint32_t periodMs, float dt)
@@ -98,26 +63,14 @@ CascadeOutput rpmCascadeStep(const Params &p, float angle, float rate, float yaw
     const uint8_t k = (cycles - back) % RING;
     const float dtw = (now - ringT[k]) * 1e-6f;
     if (dtw > 0)
-      meas = (cR - ringC[k]) / PPR_WHEEL / dtw * 60.0f;
+      meas = (cR - ringC[k]) / CPR_WHEEL_R / dtw * 60.0f;
   }
   cycles++;
-  x = (cR - c0) / PPR_WHEEL;
+  x = (cR - c0) / CPR_WHEEL_R;
 
   // --- Conducción: velocidad y giro pedidos, con vencimiento y rampa ---
   float vc, rc;
-  bool home;
-  portENTER_CRITICAL(&driveMux);
-  if (!homing && (vCmd != 0 || rCmd != 0) && millis() - cmdMs > DRIVE_TIMEOUT_MS)
-    vCmd = rCmd = 0; // el enlace se cortó o se soltó el botón: detenerse donde está
-  if (homing && fabsf(xRef) < 0.005f && fabsf(vRef) < 0.5f)
-    homing = false;
-  vc = vCmd;
-  rc = rCmd;
-  home = homing;
-  portEXIT_CRITICAL(&driveMux);
-  if (home)
-    vc = constrain(-HOME_GAIN * xRef * 60.0f, -p.vRefMax / 2, p.vRefMax / 2);
-  vc = constrain(vc, -p.vRefMax, p.vRefMax);
+  driveTargets(xRef, vRef, p.vRefMax, vc, rc);
   rc = constrain(rc, -p.rRefMax, p.rRefMax);
   vRef = approach(vRef, vc, p.vAccel * dt);
   rRef = approach(rRef, rc, 2.0f * p.rRefMax * dt); // de 0 al máximo en 0.5 s
@@ -145,5 +98,5 @@ CascadeOutput rpmCascadeStep(const Params &p, float angle, float rate, float yaw
 CascadeState rpmCascadeState()
 {
   return {accel, rpmRef, rpmLoop.meas, rpmLoop.uF, rpmLoop.uP, rpmLoop.integ, x * CM_PER_TURN, xRef * CM_PER_TURN,
-          vRef, psi, psiRef, yaw, dL};
+          vRef, psi, psiRef, yaw, dL, 0.0f};
 }

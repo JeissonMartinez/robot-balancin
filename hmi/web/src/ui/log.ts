@@ -9,7 +9,7 @@ export function describeEvent(ev: GwEvent): { kind: string; text: string; cls: s
   const p = ev.payload ?? {};
   switch (ev.kind) {
     case 'log':
-      return { kind: 'robot', text: p.msg, cls: '' };
+      return { kind: 'robot', text: p.msg, cls: /FALLA|ERROR/.test(String(p.msg)) ? 'bad' : '' };
     case 'cmd': {
       const { cmd, ok, err, source, ...rest } = p;
       const entries = cmd === 'set' && rest.params ? Object.entries(rest.params) : [];

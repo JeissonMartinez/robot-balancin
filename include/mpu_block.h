@@ -13,6 +13,7 @@
  */
 #pragma once
 #include <Arduino.h>
+#include "config.h"
 
 /**
  * @brief Inicia I2C y el MPU6050.
@@ -41,7 +42,7 @@ void resetAngleFromAccel();
  * @param dt Tiempo desde la última llamada [s].
  * @return Ángulo filtrado [°].
  */
-float updateAngle(float dt);
+float updateAngle(float dt, float tauS = ANGLE_FILTER_TAU_S);
 
 /** @return Velocidad angular del eje de inclinación de la última lectura [°/s]. */
 float getAngularRate();

@@ -81,47 +81,53 @@
           <button class="btn estop" id="btnEstop" disabled>Parada</button>
           <button class="btn arm" id="btnArm" disabled>Armar</button>
         </div>
+        <div class="falla" id="falla" role="alert" hidden></div>
         <div class="safety-note">Parada: motores apagados y sin re-armado automático. Armar: el control se activa al poner el robot vertical.</div>
       </div>
     </section>
 
+    <!-- Una pestaña a la vez: lo que no se está usando no ocupa lugar (PC y tablet) -->
+    <div class="seg side-tabs" id="sideTabs" role="tablist" aria-label="Panel de control">
+      <button type="button" data-side="manejo">Manejo</button><button type="button" data-side="parametros">Parámetros</button><button type="button" data-side="conexion">Conexión</button><button type="button" data-side="registro">Registro<span class="badge" id="logBadge" hidden></span></button>
+    </div>
+
     <div class="side-scroll">
-      <section class="card" id="cardConducir">
+      <section class="card" id="cardConducir" data-side="manejo">
         <div class="card-head"><h2>Conducir</h2><span class="hint hint-teclado">Flechas del teclado</span></div>
         <div class="card-body" id="conducir"></div>
       </section>
 
-      <section class="card" id="cardConexion">
+      <section class="card" id="cardConexion" data-side="conexion">
         <div class="card-head"><h2>Conexión</h2><span class="hint" id="conHint"></span></div>
         <div class="card-body" id="conexion"></div>
       </section>
 
-      <section class="card" id="cardWifi">
+      <section class="card" id="cardWifi" data-side="conexion">
         <div class="card-head"><h2>WiFi del robot</h2></div>
         <div class="card-body" id="wifi"></div>
       </section>
 
-      <section class="card" id="cardParametros">
+      <section class="card" id="cardParametros" data-side="parametros">
         <div class="card-head"><h2>Parámetros</h2><span class="hint" id="parHead"></span></div>
         <div class="card-body params" id="parametros"></div>
       </section>
 
-      <section class="card" id="cardJuegos">
+      <section class="card" id="cardJuegos" data-side="parametros">
         <div class="card-head"><h2>Juegos de parámetros</h2><span class="hint">en este PC</span></div>
         <div class="card-body" id="juegos"></div>
       </section>
 
-      <section class="card" id="cardComandos">
+      <section class="card" id="cardComandos" data-side="manejo">
         <div class="card-head"><h2>Comandos</h2><span class="hint">pausan el control</span></div>
         <div class="card-body" id="comandos"></div>
       </section>
 
-      <section class="card" id="cardRegistro">
+      <section class="card" id="cardRegistro" data-side="registro">
         <div class="card-head"><h2>Registro</h2><button class="btn small" id="btnLogLimpiar" style="margin-left:auto">Limpiar</button></div>
         <div class="log mono" id="log"><div class="vacio">Sin eventos.</div></div>
       </section>
 
-      <footer class="pie">Gateway local · HMI v0.9.1 · <a href="https://github.com/JeissonMartinez/robot-balancin" target="_blank" rel="noopener">repositorio</a></footer>
+      <footer class="pie" data-side="conexion">Gateway local · HMI v0.10.0 · <a href="https://github.com/JeissonMartinez/robot-balancin" target="_blank" rel="noopener">repositorio</a></footer>
     </div>
   </aside>
 </main>

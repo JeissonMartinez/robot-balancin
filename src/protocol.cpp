@@ -60,7 +60,8 @@ void protocolHello(Print &out)
   enc["ppr"] = ENC_PPR_MOTOR;
   enc["decode"] = ENC_DECODE;
   enc["gear"] = GEAR_RATIO;
-  enc["cpw"] = PPR_WHEEL;
+  enc["cpw"] = CPR_WHEEL_R;
+  enc["cpw_l"] = CPR_WHEEL_L;
   enc["single_l"] = ENC_L_SINGLE_CHANNEL;
   doc["bench"] = true;
   send(doc, out);
@@ -455,7 +456,7 @@ void protocolHandleLine(const char *line, Channel &ch)
     return handleBench(in, out, id);
   if (strcmp(cmd, "drive") == 0)
   {
-    // Conducción (M4, RpmCascade): {"v": RPM, "r": °/s} o {"home": true}. Se vence a los
+    // Conducción (RpmCascade y StateFeedback): {"v": RPM, "r": °/s} o {"home": true}. Se vence a los
     // DRIVE_TIMEOUT_MS: el cliente lo renueva mientras se mantenga pulsado.
     if (in["home"] | false)
       driveHome();

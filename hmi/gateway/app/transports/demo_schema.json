@@ -1,356 +1,420 @@
 [
- {
-  "key": "structure",
-  "type": "enum",
-  "options": [
-   "SpeedOuter",
-   "AngleOuter",
-   "RpmCascade"
-  ],
-  "def": "RpmCascade",
-  "unit": "",
-  "desc": "Estructura de control (SpeedOuter / AngleOuter / RpmCascade). Reinicia el controlador."
- },
- {
-  "key": "setpoint_angle",
-  "type": "float",
-  "min": -10,
-  "max": 10,
-  "def": 0,
-  "unit": "°",
-  "desc": "Referencia del lazo de ángulo."
- },
- {
-  "key": "kp_min",
-  "type": "float",
-  "min": 0,
-  "max": 150,
-  "def": 70,
-  "unit": "",
-  "desc": "Kp mínima que puede elegir la RN."
- },
- {
-  "key": "kp_max",
-  "type": "float",
-  "min": 0,
-  "max": 150,
-  "def": 70,
-  "unit": "",
-  "desc": "Kp máxima que puede elegir la RN (= kp_min: Kp fija)."
- },
- {
-  "key": "kd_angle",
-  "type": "float",
-  "min": 0,
-  "max": 5,
-  "def": 1.25,
-  "unit": "",
-  "desc": "Acción derivativa del lazo de ángulo."
- },
- {
-  "key": "ki_angle",
-  "type": "float",
-  "min": 0,
-  "max": 10,
-  "def": 1,
-  "unit": "",
-  "desc": "Integral del lazo de ángulo (AngleOuter)."
- },
- {
-  "key": "kp_speed",
-  "type": "float",
-  "min": 0,
-  "max": 3,
-  "def": 0.8,
-  "unit": "",
-  "desc": "Proporcional del lazo interno de velocidad (AngleOuter)."
- },
- {
-  "key": "ki_speed",
-  "type": "float",
-  "min": 0,
-  "max": 2,
-  "def": 0,
-  "unit": "",
-  "desc": "Integral del lazo interno de velocidad (AngleOuter)."
- },
- {
-  "key": "kp_v",
-  "type": "float",
-  "min": 0,
-  "max": 0.5,
-  "def": 0.05,
-  "unit": "°/RPM",
-  "desc": "Proporcional del lazo externo de velocidad (SpeedOuter)."
- },
- {
-  "key": "ki_v",
-  "type": "float",
-  "min": 0,
-  "max": 0.5,
-  "def": 0.03,
-  "unit": "°/(RPM·s)",
-  "desc": "Integral del lazo externo de velocidad (SpeedOuter)."
- },
- {
-  "key": "speed_sign",
-  "type": "sign",
-  "min": -1,
-  "max": 1,
-  "def": -1,
-  "unit": "",
-  "desc": "Signo del lazo externo de velocidad (SpeedOuter)."
- },
- {
-  "key": "speed_ref",
-  "type": "float",
-  "min": -30,
-  "max": 30,
-  "def": 0,
-  "unit": "RPM",
-  "desc": "Velocidad deseada (SpeedOuter)."
- },
- {
-  "key": "max_tilt_ref",
-  "type": "float",
-  "min": 0,
-  "max": 10,
-  "def": 4,
-  "unit": "°",
-  "desc": "Límite del ángulo deseado que pide el lazo de velocidad."
- },
- {
-  "key": "pwm_deadband",
-  "type": "float",
-  "min": 0,
-  "max": 40,
-  "def": 14,
-  "unit": "PWM",
-  "desc": "Compensación de zona muerta (0 = desactivada)."
- },
- {
-  "key": "nn_error_band",
-  "type": "float",
-  "min": 0,
-  "max": 5,
-  "def": 1,
-  "unit": "°",
-  "desc": "La RN sube Kp si |e| supera esta banda y la baja si no."
- },
- {
-  "key": "nn_lr",
-  "type": "float",
-  "min": 0,
-  "max": 3,
-  "def": 0.5,
-  "unit": "",
-  "desc": "Tasa de aprendizaje de la RN."
- },
- {
-  "key": "kp_tau",
-  "type": "float",
-  "min": 0,
-  "max": 2,
-  "def": 0.3,
-  "unit": "s",
-  "desc": "Constante de tiempo del filtro de Kp."
- },
- {
-  "key": "max_angle",
-  "type": "float",
-  "min": 10,
-  "max": 60,
-  "def": 40,
-  "unit": "°",
-  "desc": "Ángulo de caída: motores off."
- },
- {
-  "key": "rearm_angle",
-  "type": "float",
-  "min": 1,
-  "max": 15,
-  "def": 5,
-  "unit": "°",
-  "desc": "Ángulo de reactivación del control."
- },
- {
-  "key": "mpu_dlpf",
-  "type": "int",
-  "min": 0,
-  "max": 6,
-  "def": 3,
-  "unit": "",
-  "desc": "Filtro del MPU6050: 0=256, 1=188, 2=98, 3=42, 4=20, 5=10, 6=5 Hz."
- },
- {
-  "key": "gyro_deriv",
-  "type": "bool",
-  "min": 0,
-  "max": 1,
-  "def": true,
-  "unit": "",
-  "desc": "Derivada con el giroscopio (-ω) en vez de diferenciar el error."
- },
- {
-  "key": "cascade_sign",
-  "type": "sign",
-  "min": -1,
-  "max": 1,
-  "def": -1,
-  "unit": "",
-  "desc": "Signo del lazo de ángulo (RpmCascade): -1 = inclinado adelante (θ < 0) acelera adelante."
- },
- {
-  "key": "k_theta",
-  "type": "float",
-  "min": 0,
-  "max": 400,
-  "def": 90,
-  "unit": "RPM/s/°",
-  "desc": "Aceleración de rueda por grado de error (RpmCascade)."
- },
- {
-  "key": "k_omega",
-  "type": "float",
-  "min": 0,
-  "max": 40,
-  "def": 8,
-  "unit": "RPM/s/(°/s)",
-  "desc": "Aceleración de rueda por °/s del giroscopio (RpmCascade)."
- },
- {
-  "key": "k_vel",
-  "type": "float",
-  "min": 0,
-  "max": 10,
-  "def": 2,
-  "unit": "1/s",
-  "desc": "Término de velocidad: acelera en el sentido de la marcha para inclinarse y frenar (RpmCascade)."
- },
- {
-  "key": "rpm_ref_max",
-  "type": "float",
-  "min": 5,
-  "max": 60,
-  "def": 60,
-  "unit": "RPM",
-  "desc": "Tope de la RPM deseada (RpmCascade)."
- },
- {
-  "key": "rpm_kp",
-  "type": "float",
-  "min": 0,
-  "max": 20,
-  "def": 1.33,
-  "unit": "PWM/RPM",
-  "desc": "Proporcional del lazo de RPM (RpmCascade)."
- },
- {
-  "key": "rpm_ki",
-  "type": "float",
-  "min": 0,
-  "max": 2000,
-  "def": 67,
-  "unit": "PWM/(RPM·s)",
-  "desc": "Integral del lazo de RPM (RpmCascade)."
- },
- {
-  "key": "rpm_ff_k",
-  "type": "float",
-  "min": 0.05,
-  "max": 1,
-  "def": 0.25,
-  "unit": "RPM/PWM",
-  "desc": "Prealimentación: pendiente de la recta RPM–PWM (M0)."
- },
- {
-  "key": "rpm_ff_b",
-  "type": "float",
-  "min": 0,
-  "max": 20,
-  "def": 1.8,
-  "unit": "RPM",
-  "desc": "Prealimentación: desplazamiento de la recta (zona muerta)."
- },
- {
-  "key": "rpm_win",
-  "type": "int",
-  "min": 5,
-  "max": 40,
-  "def": 10,
-  "unit": "ms",
-  "desc": "Ventana de medición de la RPM (múltiplo de 5 ms)."
- },
- {
-  "key": "rpm_ref_tau",
-  "type": "int",
-  "min": 0,
-  "max": 100,
-  "def": 20,
-  "unit": "ms",
-  "desc": "Modelo de referencia del lazo de RPM (0 = sin modelo)."
- },
- {
-  "key": "k_x",
-  "type": "float",
-  "min": 0,
-  "max": 200,
-  "def": 40,
-  "unit": "RPM/s/vuelta",
-  "desc": "Término de posición: devuelve el robot a su sitio (mismo sentido que el desplazamiento)."
- },
- {
-  "key": "v_ref_max",
-  "type": "float",
-  "min": 0,
-  "max": 40,
-  "def": 20,
-  "unit": "RPM",
-  "desc": "Velocidad máxima que se puede pedir al conducir."
- },
- {
-  "key": "v_accel",
-  "type": "float",
-  "min": 1,
-  "max": 100,
-  "def": 20,
-  "unit": "RPM/s",
-  "desc": "Rampa de la velocidad pedida."
- },
- {
-  "key": "k_psi",
-  "type": "float",
-  "min": 0,
-  "max": 40,
-  "def": 5,
-  "unit": "PWM/°",
-  "desc": "Rumbo: corrección del izquierdo por grado de desvío."
- },
- {
-  "key": "k_r",
-  "type": "float",
-  "min": 0,
-  "max": 20,
-  "def": 2,
-  "unit": "PWM/(°/s)",
-  "desc": "Rumbo: corrección del izquierdo por °/s de giro no pedido."
- },
- {
-  "key": "yaw_sign",
-  "type": "sign",
-  "min": -1,
-  "max": 1,
-  "def": 1,
-  "unit": "",
-  "desc": "Signo de la corrección de rumbo (verificar: si el robot gira cada vez más, invertir)."
- },
- {
-  "key": "r_ref_max",
-  "type": "float",
-  "min": 0,
-  "max": 90,
-  "def": 30,
-  "unit": "°/s",
-  "desc": "Giro máximo que se puede pedir al conducir."
- }
+  {
+    "key": "structure",
+    "type": "enum",
+    "options": [
+      "SpeedOuter",
+      "AngleOuter",
+      "RpmCascade",
+      "StateFeedback"
+    ],
+    "def": "StateFeedback",
+    "unit": "",
+    "desc": "Estructura de control (SpeedOuter / AngleOuter / RpmCascade / StateFeedback). Reinicia el controlador."
+  },
+  {
+    "key": "setpoint_angle",
+    "type": "float",
+    "min": -10,
+    "max": 10,
+    "def": 0,
+    "unit": "°",
+    "desc": "Referencia del lazo de ángulo."
+  },
+  {
+    "key": "kp_min",
+    "type": "float",
+    "min": 0,
+    "max": 150,
+    "def": 70,
+    "unit": "",
+    "desc": "Kp mínima que puede elegir la RN."
+  },
+  {
+    "key": "kp_max",
+    "type": "float",
+    "min": 0,
+    "max": 150,
+    "def": 70,
+    "unit": "",
+    "desc": "Kp máxima que puede elegir la RN (= kp_min: Kp fija)."
+  },
+  {
+    "key": "kd_angle",
+    "type": "float",
+    "min": 0,
+    "max": 5,
+    "def": 1.25,
+    "unit": "",
+    "desc": "Acción derivativa del lazo de ángulo."
+  },
+  {
+    "key": "ki_angle",
+    "type": "float",
+    "min": 0,
+    "max": 10,
+    "def": 1,
+    "unit": "",
+    "desc": "Integral del lazo de ángulo (AngleOuter)."
+  },
+  {
+    "key": "kp_speed",
+    "type": "float",
+    "min": 0,
+    "max": 3,
+    "def": 0.8,
+    "unit": "",
+    "desc": "Proporcional del lazo interno de velocidad (AngleOuter)."
+  },
+  {
+    "key": "ki_speed",
+    "type": "float",
+    "min": 0,
+    "max": 2,
+    "def": 0,
+    "unit": "",
+    "desc": "Integral del lazo interno de velocidad (AngleOuter)."
+  },
+  {
+    "key": "kp_v",
+    "type": "float",
+    "min": 0,
+    "max": 0.5,
+    "def": 0.05,
+    "unit": "°/RPM",
+    "desc": "Proporcional del lazo externo de velocidad (SpeedOuter)."
+  },
+  {
+    "key": "ki_v",
+    "type": "float",
+    "min": 0,
+    "max": 0.5,
+    "def": 0.03,
+    "unit": "°/(RPM·s)",
+    "desc": "Integral del lazo externo de velocidad (SpeedOuter)."
+  },
+  {
+    "key": "speed_sign",
+    "type": "sign",
+    "min": -1,
+    "max": 1,
+    "def": -1,
+    "unit": "",
+    "desc": "Signo del lazo externo de velocidad (SpeedOuter)."
+  },
+  {
+    "key": "speed_ref",
+    "type": "float",
+    "min": -30,
+    "max": 30,
+    "def": 0,
+    "unit": "RPM",
+    "desc": "Velocidad deseada (SpeedOuter)."
+  },
+  {
+    "key": "max_tilt_ref",
+    "type": "float",
+    "min": 0,
+    "max": 10,
+    "def": 4,
+    "unit": "°",
+    "desc": "Límite del ángulo deseado que pide el lazo de velocidad."
+  },
+  {
+    "key": "pwm_deadband",
+    "type": "float",
+    "min": 0,
+    "max": 40,
+    "def": 14,
+    "unit": "PWM",
+    "desc": "Compensación de zona muerta (0 = desactivada)."
+  },
+  {
+    "key": "nn_error_band",
+    "type": "float",
+    "min": 0,
+    "max": 5,
+    "def": 1,
+    "unit": "°",
+    "desc": "La RN sube Kp si |e| supera esta banda y la baja si no."
+  },
+  {
+    "key": "nn_lr",
+    "type": "float",
+    "min": 0,
+    "max": 3,
+    "def": 0.5,
+    "unit": "",
+    "desc": "Tasa de aprendizaje de la RN."
+  },
+  {
+    "key": "kp_tau",
+    "type": "float",
+    "min": 0,
+    "max": 2,
+    "def": 0.3,
+    "unit": "s",
+    "desc": "Constante de tiempo del filtro de Kp."
+  },
+  {
+    "key": "max_angle",
+    "type": "float",
+    "min": 10,
+    "max": 60,
+    "def": 40,
+    "unit": "°",
+    "desc": "Ángulo de caída: motores off."
+  },
+  {
+    "key": "rearm_angle",
+    "type": "float",
+    "min": 1,
+    "max": 15,
+    "def": 5,
+    "unit": "°",
+    "desc": "Ángulo de reactivación del control."
+  },
+  {
+    "key": "mpu_dlpf",
+    "type": "int",
+    "min": 0,
+    "max": 6,
+    "def": 3,
+    "unit": "",
+    "desc": "Filtro del MPU6050: 0=256, 1=188, 2=98, 3=42, 4=20, 5=10, 6=5 Hz."
+  },
+  {
+    "key": "gyro_deriv",
+    "type": "bool",
+    "min": 0,
+    "max": 1,
+    "def": true,
+    "unit": "",
+    "desc": "Derivada con el giroscopio (-ω) en vez de diferenciar el error."
+  },
+  {
+    "key": "cascade_sign",
+    "type": "sign",
+    "min": -1,
+    "max": 1,
+    "def": -1,
+    "unit": "",
+    "desc": "Signo del ángulo (RpmCascade y StateFeedback): -1 = el ángulo es negativo con el robot inclinado hacia adelante."
+  },
+  {
+    "key": "k_theta",
+    "type": "float",
+    "min": 0,
+    "max": 400,
+    "def": 90,
+    "unit": "RPM/s/°",
+    "desc": "Aceleración de rueda por grado de error (RpmCascade)."
+  },
+  {
+    "key": "k_omega",
+    "type": "float",
+    "min": 0,
+    "max": 40,
+    "def": 8,
+    "unit": "RPM/s/(°/s)",
+    "desc": "Aceleración de rueda por °/s del giroscopio (RpmCascade)."
+  },
+  {
+    "key": "k_vel",
+    "type": "float",
+    "min": 0,
+    "max": 10,
+    "def": 2,
+    "unit": "1/s",
+    "desc": "Término de velocidad: acelera en el sentido de la marcha para inclinarse y frenar (RpmCascade)."
+  },
+  {
+    "key": "rpm_ref_max",
+    "type": "float",
+    "min": 5,
+    "max": 60,
+    "def": 45,
+    "unit": "RPM",
+    "desc": "Tope de la RPM deseada. Dejar margen bajo la RPM máxima del motor (≈ 53 a 7.5 V)."
+  },
+  {
+    "key": "rpm_kp",
+    "type": "float",
+    "min": 0,
+    "max": 20,
+    "def": 1.33,
+    "unit": "PWM/RPM",
+    "desc": "Proporcional del lazo de RPM (RpmCascade)."
+  },
+  {
+    "key": "rpm_ki",
+    "type": "float",
+    "min": 0,
+    "max": 2000,
+    "def": 67,
+    "unit": "PWM/(RPM·s)",
+    "desc": "Integral del lazo de RPM (RpmCascade)."
+  },
+  {
+    "key": "rpm_ff_k",
+    "type": "float",
+    "min": 0.05,
+    "max": 1,
+    "def": 0.26,
+    "unit": "RPM/PWM",
+    "desc": "Prealimentación: pendiente de la recta RPM–PWM (M0)."
+  },
+  {
+    "key": "rpm_ff_b",
+    "type": "float",
+    "min": 0,
+    "max": 20,
+    "def": 1.88,
+    "unit": "RPM",
+    "desc": "Prealimentación: desplazamiento de la recta (zona muerta)."
+  },
+  {
+    "key": "rpm_win",
+    "type": "int",
+    "min": 5,
+    "max": 40,
+    "def": 10,
+    "unit": "ms",
+    "desc": "Ventana de medición de la RPM (múltiplo de 5 ms). RpmCascade y StateFeedback."
+  },
+  {
+    "key": "rpm_ref_tau",
+    "type": "int",
+    "min": 0,
+    "max": 100,
+    "def": 20,
+    "unit": "ms",
+    "desc": "Modelo de referencia del lazo de RPM (0 = sin modelo)."
+  },
+  {
+    "key": "k_x",
+    "type": "float",
+    "min": 0,
+    "max": 200,
+    "def": 40,
+    "unit": "RPM/s/vuelta",
+    "desc": "Término de posición: devuelve el robot a su sitio (mismo sentido que el desplazamiento)."
+  },
+  {
+    "key": "v_ref_max",
+    "type": "float",
+    "min": 0,
+    "max": 40,
+    "def": 20,
+    "unit": "RPM",
+    "desc": "Velocidad máxima que se puede pedir al conducir."
+  },
+  {
+    "key": "v_accel",
+    "type": "float",
+    "min": 1,
+    "max": 100,
+    "def": 20,
+    "unit": "RPM/s",
+    "desc": "Rampa de la velocidad pedida."
+  },
+  {
+    "key": "k_psi",
+    "type": "float",
+    "min": 0,
+    "max": 40,
+    "def": 5,
+    "unit": "PWM/°",
+    "desc": "Rumbo: corrección del izquierdo por grado de desvío."
+  },
+  {
+    "key": "k_r",
+    "type": "float",
+    "min": 0,
+    "max": 20,
+    "def": 2,
+    "unit": "PWM/(°/s)",
+    "desc": "Rumbo: corrección del izquierdo por °/s de giro no pedido."
+  },
+  {
+    "key": "yaw_sign",
+    "type": "sign",
+    "min": -1,
+    "max": 1,
+    "def": 1,
+    "unit": "",
+    "desc": "RpmCascade: signo de la corrección de rumbo (si gira cada vez más, invertir). StateFeedback: invierte el sentido del giro."
+  },
+  {
+    "key": "r_ref_max",
+    "type": "float",
+    "min": 0,
+    "max": 90,
+    "def": 30,
+    "unit": "°/s",
+    "desc": "Giro máximo que se puede pedir al conducir."
+  },
+  {
+    "key": "sf_k_theta",
+    "type": "float",
+    "min": 0,
+    "max": 300,
+    "def": 80.84,
+    "unit": "RPM/s/°",
+    "desc": "Kθ: aceleración de rueda por grado de inclinación (StateFeedback)."
+  },
+  {
+    "key": "sf_k_omega",
+    "type": "float",
+    "min": 0,
+    "max": 40,
+    "def": 10.92,
+    "unit": "RPM/s/(°/s)",
+    "desc": "Kω: aceleración de rueda por °/s de inclinación (StateFeedback)."
+  },
+  {
+    "key": "sf_k_v",
+    "type": "float",
+    "min": 0,
+    "max": 10,
+    "def": 3.21,
+    "unit": "1/s",
+    "desc": "Kv: término de velocidad, en el sentido de la marcha (StateFeedback)."
+  },
+  {
+    "key": "sf_k_x",
+    "type": "float",
+    "min": 0,
+    "max": 300,
+    "def": 129.38,
+    "unit": "RPM/s/vuelta",
+    "desc": "Kx: término de posición, en el sentido del desplazamiento (StateFeedback)."
+  },
+  {
+    "key": "sf_lambda",
+    "type": "float",
+    "min": 20,
+    "max": 200,
+    "def": 50,
+    "unit": "ms",
+    "desc": "λ del lazo de RPM de cada rueda: menor = lazo más rápido (StateFeedback)."
+  },
+  {
+    "key": "sf_k_psi",
+    "type": "float",
+    "min": 0,
+    "max": 3,
+    "def": 0.6,
+    "unit": "RPM/°",
+    "desc": "Rumbo: diferencia de RPM entre ruedas por grado de desvío, con la odometría (StateFeedback)."
+  },
+  {
+    "key": "sf_k_trim",
+    "type": "float",
+    "min": 0,
+    "max": 3,
+    "def": 0.5,
+    "unit": "°/s/vuelta",
+    "desc": "Corrección automática de θ0 con el robot quieto (0 = apagada). StateFeedback."
+  }
 ]

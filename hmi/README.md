@@ -208,7 +208,7 @@ cd hmi/gateway && .venv/bin/python -m pytest
 | `main.py` | Rutas REST y WebSocket; sirve `web/dist` si existe |
 | `robot.py` | `RobotLink`: configuración del robot, comandos con ack, sesiones, reparto de telemetría |
 | `hub.py` | Clientes WebSocket conectados |
-| `transports/` | `serial_port.py`, `websocket.py` (WiFi), `mqtt.py`, `demo.py`, `demo_bench.py` y `demo_cascade.py` (robot simulado: banco de motores y estructura RpmCascade) |
+| `transports/` | `serial_port.py`, `websocket.py` (WiFi), `mqtt.py`, `demo.py`, `demo_bench.py`, `demo_cascade.py` y `demo_state.py` (robot simulado: banco de motores y estructuras RpmCascade y StateFeedback) |
 | `storage/db.py` | SQLite: sesiones, telemetría, eventos, juegos de parámetros, ensayos del banco |
 
 ### Tamaños de pantalla
@@ -268,7 +268,22 @@ El robot simulado también tiene banco, para practicar sin hardware.
   (Kp, Ki, período, ventana, prealimentación, modelo de referencia); ensayos en RPM con subida,
   sobrepico, establecimiento y error por tramo.
 
-### Conducir (fw ≥ 0.9.0, estructura RpmCascade)
+### Panel de control en pestañas (HMI ≥ 0.10.0)
+
+El panel lateral muestra una pestaña a la vez; **Seguridad** queda siempre visible arriba.
+
+| Pestaña | Contenido |
+|---|---|
+| **Manejo** | Conducir y comandos (calibrar el MPU, prueba de zona muerta). |
+| **Parámetros** | Parámetros del robot y juegos guardados en el PC. |
+| **Conexión** | Conexión con el robot y WiFi. |
+| **Registro** | Mensajes del robot y comandos. Los errores que llegan con la pestaña oculta se cuentan en un globo rojo. |
+
+Los parámetros tienen tres niveles: **Esenciales** (estructura, θ0, las ganancias y los topes de conducción de la estructura activa, en una lista sin desplegables), **Avanzados** (todos los de la estructura activa, por grupos) y **Todos** (también los de las otras estructuras).
+
+Si el firmware detiene el robot por una falla (un encoder que no cuenta o que gira en contra del PWM), el mensaje queda a la vista junto a los botones de seguridad hasta que se arma de nuevo.
+
+### Conducir (fw ≥ 0.9.0, estructuras StateFeedback y RpmCascade)
 
 Tarjeta **Conducir** (en el celular, en la pestaña En vivo), habilitada con el robot controlando:
 

@@ -2,11 +2,14 @@
  * @file tasks_block.h
  * @brief Tarea FreeRTOS de balanceo, pausa segura, parada de emergencia y telemetría.
  *
- * TaskBalanceo (núcleo 1, prioridad 3, periodo CONTROL_PERIOD_MS; CASCADE_PERIOD_MS en RpmCascade):
+ * TaskBalanceo (núcleo 1, prioridad 3, periodo CONTROL_PERIOD_MS; CASCADE_PERIOD_MS en RpmCascade
+ * y StateFeedback):
  *  - Periodo fijo con vTaskDelayUntil y dt medido con esp_timer_get_time().
  *  - Al inicio de cada ciclo copia los parámetros activos (paramsSnapshot). Si cambió
  *    el filtro del MPU lo reescribe; si cambió la estructura reinicia el controlador.
- *  - Ángulo (MPU) + RPM (encoders) → cascada() o rpmCascadeStep() → mismo PWM a ambos motores.
+ *  - Ángulo (MPU) + RPM (encoders) → cascada(), rpmCascadeStep() o stateFeedbackStep() → PWM.
+ *  - Vigilancia de encoders (estructuras con lazo de RPM): PWM alto sostenido sin pulsos →
+ *    parada de emergencia y aviso (takeControlFault).
  *  - La telemetría sale cada TELEMETRY_PERIOD_MS (50 Hz) con cualquier periodo de control.
  *  - Seguridad: si |ángulo| > maxAngle apaga motores y deja de ejecutar/entrenar
  *    el controlador; lo reactiva (con estado reiniciado) al volver a |ángulo| < rearmAngle.
@@ -39,8 +42,8 @@ struct Telemetry
   float angle;    // [°]
   float angleRef; // ángulo deseado [°]
   float rate;     // velocidad angular [°/s]
-  float pwm;      // salida del controlador
-  float pwmMotor; // PWM aplicado tras compensar la zona muerta
+  float pwm;      // salida del controlador (RpmCascade y StateFeedback: PWM de la rueda derecha)
+  float pwmMotor; // PWM aplicado tras compensar la zona muerta (StateFeedback: PWM de la rueda izquierda)
   float rpmL;
   float rpmR;
   float kp;
@@ -56,7 +59,7 @@ struct Telemetry
   float vRef;     // velocidad pedida [RPM]
   float psi, psiRef; // rumbo y referencia [°]
   float yawRate;  // ω_z [°/s]
-  float dL;       // corrección del izquierdo [PWM]
+  float dL;       // corrección del izquierdo [PWM] (StateFeedback: diferencia de RPM por rueda)
   RobotState state;
 };
 
@@ -78,6 +81,20 @@ void resumeControl();
  * @return false si la tarea no se detuvo (la acción no se ejecuta).
  */
 bool runWithControlPaused(void (*action)());
+
+/** Fallas que detienen el robot (quedan en parada de emergencia hasta "arm"). */
+enum class ControlFault : uint8_t
+{
+  None,
+  EncoderLeft,  // PWM aplicado y el encoder izquierdo no cuenta
+  EncoderRight, // ídem, derecho
+  EncoderBoth,
+  EncoderLeftSign, // la rueda izquierda gira en contra del PWM: signo del encoder o del motor
+  EncoderRightSign
+};
+
+/** Falla detectada desde la última llamada (None si no hubo). La consume: llamar desde loop(). */
+ControlFault takeControlFault();
 
 /** Activa (true) o libera (false) la parada de emergencia. */
 void setEStop(bool on);
