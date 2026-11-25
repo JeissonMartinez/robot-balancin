@@ -5,6 +5,10 @@ Planta (θ > 0: inclinado hacia adelante; α: aceleración de la rueda respecto 
     θ'' = [B·g·sen θ + r·B·sen θ·θ'² − r·(B·cos θ + r·A)·α] / (C + 2·r·B·cos θ + r²·A)
 Cada rueda es el motor identificado (recta por sentido RPM = K·|PWM| − N0, τ ≈ 20 ms) con su
 lazo de RPM. El giro sale de la diferencia entre ruedas: ω_z = (v_der − v_izq)/vía.
+Línea simulada (seguidor de línea, src/line_follow.cpp): la línea serpentea con una curvatura que
+depende de lo recorrido. `line_h` es el rumbo de la línea respecto al robot y `line_e` su posición
+bajo el sensor, que va LINE_D_MM adelante del eje:
+    h' = giro del robot + v·curvatura(x)      e' = v·sen h + d·h'
 El ángulo que «mide» el robot es −θ en grados (convenio del firmware: θ < 0 = adelante) más
 `theta0_error`, para probar la corrección automática de θ0.
 Sin tiempo real: lo maneja DemoTransport. Se prueba en tests/test_demo_state.py.
@@ -36,6 +40,10 @@ X_ERR_MAX = 1.0
 TRIM_MAX = 4.0
 TURN_MAX_RPM = 12.0
 CM_PER_TURN = 2 * math.pi * 0.0325 * 100          # el firmware usa el radio medido (config.h)
+LINE_PITCH_MM = 9.525
+LINE_WIDTH_MM = 19.0
+LINE_D_MM = 40.0
+LINE_LOST_STOP_S = 1.5
 DEG_PER_TURN_DIFF = 360.0 * 0.0325 / TRACK
 RPM_PER_DPS = (TRACK / 2) / 0.0325 / 6.0
 
@@ -72,7 +80,70 @@ class SimState:
         self.v_cmd = self.r_cmd = 0.0
         self.cmd_t = -10.0
         self.homing = False
+        # seguidor de línea
+        self.auto = False
+        self.line_mode = 0            # 0 manual, 1 seguir, 2 buscar, 3 detenido
+        self.line_e = self.line_h = 0.0
+        self.line_last = self.line_de = 0.0
+        self.line_lost = 0.0
+        self.line_bits = 0
+        self.line_seen = True
+        self._psi_prev = 0.0
         self._reset_control()
+
+    # ------------------------------------------------------------ seguidor de línea
+    def set_auto(self, on: bool) -> str | None:
+        """Como el comando "auto" del firmware. Devuelve el error, si lo hay."""
+        if on and not self.active:
+            return "el robot no está controlando: ponerlo vertical primero"
+        if on and not self.line_seen:
+            return "el sensor no ve la línea: poner el robot sobre la línea"
+        self.auto = on
+        if not on:
+            self.v_cmd = self.r_cmd = 0.0
+        return None
+
+    def _line(self, p: dict, dt: float):
+        """Mueve la línea bajo el sensor, la lee y, en automático, pone el mando de conducción."""
+        v_mm = sum(self.wheels) / 2 / 60 * 2 * math.pi * 32.5
+        yaw = (self.psi - self._psi_prev) / dt            # °/s, + izquierda (lo que pidió el mando)
+        self._psi_prev = self.psi
+        curv = 2.0 * math.sin(2 * math.pi * self.x * CM_PER_TURN / 180)   # °/cm: radio mínimo ≈ 29 cm
+        h_dot = yaw + v_mm / 10 * curv
+        self.line_h += h_dot * dt
+        e_prev = self.line_e
+        self.line_e += (v_mm * math.sin(math.radians(self.line_h)) + LINE_D_MM * math.radians(h_dot)) * dt
+        # lectura digital
+        self.line_bits, pos = 0, []
+        for k in range(8):
+            x = (k - 3.5) * LINE_PITCH_MM
+            if abs(x - self.line_e) < LINE_WIDTH_MM / 2:
+                self.line_bits |= 1 << k
+                pos.append(x)
+        was_seen, self.line_seen = self.line_seen, bool(pos)
+        e = 0.0
+        if pos:
+            e = sum(pos) / len(pos)
+            de = (e - self.line_last) / dt if was_seen else 0.0
+            self.line_de += (de - self.line_de) * dt / (0.03 + dt)
+            self.line_last = e
+        else:
+            self.line_de = 0.0
+        # modo
+        if not self.auto:
+            self.line_mode, self.line_lost = 0, 0.0
+        elif pos:
+            self.line_mode, self.line_lost = 1, 0.0
+            r = _clip(-(p["lf_kp"] * e + p["lf_kd"] * self.line_de), p["r_ref_max"])
+            v = p["lf_v"] * (1 - p["lf_k_curve"] * min(1.0, abs(e) / (3.5 * LINE_PITCH_MM)))
+            self.v_cmd, self.r_cmd, self.homing, self.cmd_t = v, r, False, self.t
+        elif self.line_mode == 3 or self.line_lost >= LINE_LOST_STOP_S:
+            self.line_mode = 3
+            self.v_cmd = self.r_cmd = 0.0
+        else:
+            self.line_mode = 2
+            self.line_lost += dt
+            self.v_cmd, self.r_cmd, self.cmd_t = p["lf_v"] / 2, (-1 if self.line_last > 0 else 1) * p["r_ref_max"], self.t
 
     # ------------------------------------------------------------ conducción
     def drive(self, v: float, r: float):
@@ -91,6 +162,9 @@ class SimState:
         self.x = self.x_ref = self.v_ref = 0.0
         self.psi = self.psi_ref = self.r_ref = self.turn = 0.0
         self.trim = 0.0
+        self.auto = False
+        self.line_mode = 0
+        self._psi_prev = 0.0
         self.meas = [0.0, 0.0]
         self.v_cmd = self.r_cmd = 0.0
         self.homing = False
@@ -117,6 +191,7 @@ class SimState:
         self.x = 0.5 * (tl + tr)
         s = p["yaw_sign"]
         self.psi = s * (tr - tl) * DEG_PER_TURN_DIFF
+        self._line(p, dt)
         # conducción
         if not self.homing and (self.v_cmd or self.r_cmd) and self.t - self.cmd_t > DRIVE_TIMEOUT_S:
             self.v_cmd = self.r_cmd = 0.0
@@ -180,6 +255,8 @@ class SimState:
             if stop and self.active:
                 self.active = False
             if not self.active:
+                self.auto = False
+            if not self.active:
                 self.down_time += 0.001
                 if not stop and self.down_time >= PICKUP_S and abs(self.th) > math.radians(5):
                     self.th, self.om, self.wheels = math.radians(random.uniform(-3, 3)), 0.0, [0.0, 0.0]
@@ -232,6 +309,7 @@ class SimState:
             "x": round(self.x * CM_PER_TURN, 2), "xr": round(self.x_ref * CM_PER_TURN, 2), "vr": round(self.v_ref, 1),
             "psi": round(self.psi, 1), "psir": round(self.psi_ref, 1), "wz": round(p["yaw_sign"] * yaw_true, 1),
             "dl": round(self.turn, 1),
+            "le": round(self.line_last, 1), "lb": self.line_bits, "la": self.line_mode if act else 0,
             "st": "ACTIVE" if act else ("ESTOP" if (estop or self.fault) else "IDLE"),
         }
         return frame, fell

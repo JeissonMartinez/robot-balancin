@@ -7,6 +7,7 @@
 #include "params.h"
 #include "rpm_cascade.h"
 #include "state_feedback.h"
+#include "line_follow.h"
 #include <atomic>
 #include <esp_timer.h>
 
@@ -18,7 +19,8 @@ static std::atomic<int> pauseRequests(0); // pausas pedidas y no liberadas (banc
 static std::atomic<bool> paused(false);
 static std::atomic<bool> estop(false);
 static std::atomic<uint32_t> dropped(0);
-static std::atomic<uint8_t> fault(0); // ControlFault pendiente de avisar (lo lee loop())
+static std::atomic<uint8_t> fault(0);
+static std::atomic<bool> controlling(false); // el control está activo (lo lee loop()) // ControlFault pendiente de avisar (lo lee loop())
 
 static bool usesRpmLoop(ControlStructure s)
 {
@@ -203,6 +205,11 @@ static void TaskBalanceo(void *pvParameters)
       watchR.reset();
     }
 
+    controlling.store(active);
+    // Seguidor de línea: lee el sensor siempre y, en automático, pone el mando de conducción
+    // antes del paso del control
+    const LineState line = lineStep(p, active && usesRpmLoop(p.structure), dt);
+
     float pwm = 0, pwmMotor = 0;
     ControlTerms terms = {};
     CascadeState cs = {};
@@ -254,7 +261,7 @@ static void TaskBalanceo(void *pvParameters)
       Telemetry t = {seq++, millis(), angle, thetaRef, getAngularRate(),
                      pwm, pwmMotor, rpmL_f, rpmR_f, getKpAngle(), dt, terms.p, terms.i, terms.d,
                      cs.rpmRef, cs.accel, cs.rpmMeas, cs.uF, cs.xCm, cs.xRefCm, cs.vRef, cs.psi, cs.psiRef,
-                     rpmCascade ? getYawRate() : 0.0f, cs.dL, state};
+                     rpmCascade ? getYawRate() : 0.0f, cs.dL, line.e, line.bits, (uint8_t)line.mode, state};
       if (xQueueSend(telemetryQueue, &t, 0) != pdTRUE)
         dropped.fetch_add(1);
     }
@@ -309,6 +316,11 @@ void setEStop(bool on)
 ControlFault takeControlFault()
 {
   return (ControlFault)fault.exchange(0);
+}
+
+bool isControlActive()
+{
+  return controlling.load();
 }
 
 bool isEStop()

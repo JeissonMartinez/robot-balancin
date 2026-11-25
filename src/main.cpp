@@ -12,6 +12,7 @@
 #include "wifi_link.h"
 #include "mqtt_link.h"
 #include "bench.h"
+#include "line_follow.h"
 
 // Devuelve true una vez por pulsación: LOW estable BTN_DEBOUNCE_MS y luego soltado.
 static bool calibrationButtonPressed()
@@ -220,6 +221,7 @@ void setup()
     Console.println(">> No existe calibración guardada. Necesitas presionar el botón.");
 
   setupEncoders();
+  lineSetup();
   initNeural(p);
   resetAngleFromAccel();
 

@@ -32,6 +32,9 @@ export interface Frame {
   psir?: number; // referencia de rumbo [°]
   wz?: number; // giro vertical [°/s]
   dl?: number; // corrección del izquierdo [PWM]
+  le?: number; // fw ≥ 0.11.0 (seguidor de línea): posición de la línea [mm], + derecha
+  lb?: number; // bit i = sensor i en negro (0 = izquierda)
+  la?: number; // 0 manual, 1 seguir, 2 buscar, 3 detenido
   st: RobotState;
 }
 

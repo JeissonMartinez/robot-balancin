@@ -283,6 +283,10 @@ Los parámetros tienen tres niveles: **Esenciales** (estructura, θ0, las gananc
 
 Si el firmware detiene el robot por una falla (un encoder que no cuenta o que gira en contra del PWM), el mensaje queda a la vista junto a los botones de seguridad hasta que se arma de nuevo.
 
+### Conducción automática (fw ≥ 0.11.0)
+
+Debajo de los botones de conducir aparece el botón **Automático**, el estado (Manual, Siguiendo la línea, Buscando la línea o Detenido) y una fila con las ocho lecturas del sensor de línea y la posición `e` en milímetros. Los sensores se ven también en manual, para revisar el sensor con el robot en el soporte. Cualquier botón o flecha de conducir devuelve el robot a manual. Los parámetros están en el grupo «Seguidor de línea».
+
 ### Conducir (fw ≥ 0.9.0, estructuras StateFeedback y RpmCascade)
 
 Tarjeta **Conducir** (en el celular, en la pestaña En vivo), habilitada con el robot controlando:

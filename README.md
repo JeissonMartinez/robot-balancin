@@ -5,6 +5,7 @@
 Firmware y laboratorio web para un **robot balancín** (péndulo invertido sobre dos ruedas) basado en **ESP32-S3**.
 
 - **Realimentación de estados `StateFeedback`** (por defecto desde fw 0.10.0): un lazo de RPM por rueda con el modelo identificado de cada motor, y una ley α = Kθ·θ + Kω·θ' + Kv·v + Kx·x diseñada por ubicación de polos. Se equilibra, vuelve a su sitio, se conduce y gira con la odometría de las dos ruedas.
+- **Conducción automática** (fw 0.11.0): con un sensor de línea de 8 lecturas digitales, el robot sigue la línea negra a velocidad constante. Se enciende con el botón **Automático** de la HMI o con el comando `auto`.
 - **Control en cascada `RpmCascade`** (por defecto de fw 0.8.1 a 0.9.1; sigue disponible): lazo de RPM de cada rueda → lazo de ángulo → lazo de posición, velocidad y rumbo. El robot se equilibra, vuelve a su sitio y se puede conducir.
 - Las estructuras anteriores (`SpeedOuter`, `AngleOuter`, con una **red neuronal** que ajusta `Kp`) siguen disponibles para comparar.
 - **HMI web** (carpeta `hmi/`): trazas en vivo, parámetros, banco de motores, conducción e historial, desde el PC, la tablet o el celular.
@@ -257,6 +258,7 @@ Los motorreductores (1:119) se comportan casi como fuentes de velocidad. Con el 
 | `encoders.h/.cpp` | Encoders con el contador por hardware (PCNT) en cuadratura x4 y filtro de glitches; RPM filtradas; flancos por canal y nivel de los pines para el diagnóstico. |
 | `rpm_loop.h/.cpp` | Lazo de RPM de una rueda: prealimentación + PI con modelo de referencia (lo usan el banco y `RpmCascade`). |
 | `state_feedback.h/.cpp` | Estructura `StateFeedback`: realimentación de estados sobre un lazo de RPM por rueda (200 Hz). |
+| `line_follow.h/.cpp` | Conducción automática: lee el sensor de línea y entrega velocidad y giro con `driveCommand` (comando `auto`). |
 | `drive.h/.cpp` | Mando de conducción (comando `drive`) compartido por `StateFeedback` y `RpmCascade`. |
 | `rpm_cascade.h/.cpp` | Estructura `RpmCascade`: el lazo de ángulo pide aceleración de rueda, que se integra en la RPM deseada del lazo de RPM (200 Hz). |
 | `bench.h/.cpp` | Banco de motores: con el control en pausa, PWM manual por motor y ensayos de tramos `[PWM, ms]` muestreados cada 1–20 ms en RAM. |
@@ -280,6 +282,8 @@ Los valores de `config.h` son los **de fábrica**. En ejecución se cambian con 
 | `structure` | `CONTROL_STRUCTURE` | `StateFeedback` | Estructura de control activa (`StateFeedback` / `RpmCascade` / `SpeedOuter` / `AngleOuter`). |
 | `sf_k_theta`, `sf_k_omega` | `SF_K_THETA`, `SF_K_OMEGA` | 80.84 / 10.92 | `StateFeedback`: aceleración de rueda por grado y por °/s de inclinación. |
 | `sf_k_v`, `sf_k_x` | `SF_K_V`, `SF_K_X` | 3.21 / 129.38 | `StateFeedback`: términos de velocidad y de posición. |
+| `lf_v`, `lf_kp`, `lf_kd` | `LF_V`, `LF_KP`, `LF_KD` | 30 / 1.0 / 0.1 | Seguidor de línea: velocidad de crucero [RPM] y ley de giro r = −(Kp·e + Kd·e') con e en mm. |
+| `lf_k_curve`, `lf_black`, `lf_mirror` | `LF_K_CURVE`, `LF_BLACK_HIGH`, `LF_MIRROR` | 0 / sí / no | Seguidor de línea: freno en curvas, polaridad del sensor y orden de los sensores. |
 | `sf_lambda`, `sf_k_psi`, `sf_k_trim` | `SF_LAMBDA_MS`, `SF_K_PSI`, `SF_K_TRIM` | 50 / 0.6 / 0.5 | `StateFeedback`: λ del lazo de RPM, rumbo por odometría y corrección automática de θ0. |
 | `setpoint_angle` | `SETPOINT_ANGLE` | −2° | Ángulo de equilibrio (depende de la calibración de la IMU). |
 | `k_theta`, `k_omega` | `K_THETA`, `K_OMEGA` | 42.4 / 8 | `RpmCascade`: aceleración de rueda por grado y por °/s. |

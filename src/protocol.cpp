@@ -1,6 +1,7 @@
 #include "protocol.h"
 #include "bench.h"
 #include "rpm_cascade.h"
+#include "line_follow.h"
 #include "config.h"
 #include "motor_test.h"
 #include "mpu_block.h"
@@ -64,6 +65,7 @@ void protocolHello(Print &out)
   enc["cpw_l"] = CPR_WHEEL_L;
   enc["single_l"] = ENC_L_SINGLE_CHANNEL;
   doc["bench"] = true;
+  doc["line"] = true; // seguidor de línea (fw ≥ 0.11.0): comando "auto" y campos le, lb, la
   send(doc, out);
 }
 
@@ -79,7 +81,7 @@ void protocolWriteParams(Print &out)
 
 void protocolWriteTelemetry(const Telemetry &t, Print &out, bool json)
 {
-  char buf[520]; // peor caso ≈ 430 bytes
+  char buf[600]; // peor caso ≈ 470 bytes
   int n;
   if (json)
     n = snprintf(buf, sizeof(buf),
@@ -87,10 +89,10 @@ void protocolWriteTelemetry(const Telemetry &t, Print &out, bool json)
                  "\"pwm\":%.1f,\"pwmM\":%.1f,\"rpmL\":%.1f,\"rpmR\":%.1f,\"kp\":%.2f,\"dt\":%.4f,"
                  "\"uP\":%.1f,\"uI\":%.1f,\"uD\":%.1f,\"rr\":%.2f,\"acc\":%.1f,\"ym\":%.2f,\"uF\":%.1f,"
                  "\"x\":%.2f,\"xr\":%.2f,\"vr\":%.1f,\"psi\":%.1f,\"psir\":%.1f,\"wz\":%.1f,\"dl\":%.1f,"
-                 "\"st\":\"%s\"}\n",
+                 "\"le\":%.1f,\"lb\":%u,\"la\":%u,\"st\":\"%s\"}\n",
                  (unsigned long)t.seq, (unsigned long)t.tMs, t.angle, t.angleRef, t.rate, t.pwm, t.pwmMotor,
                  t.rpmL, t.rpmR, t.kp, t.dt, t.uP, t.uI, t.uD, t.rpmRef, t.accel, t.rpmMeas, t.uF, t.xCm, t.xRefCm, t.vRef, t.psi, t.psiRef,
-                 t.yawRate, t.dL, robotStateName(t.state));
+                 t.yawRate, t.dL, t.lineE, t.lineBits, t.lineMode, robotStateName(t.state));
   else
     n = snprintf(buf, sizeof(buf),
                  "Ang: %.2f | Ref: %.2f | w: %.1f | PWM: %.1f | RPM L: %.1f | RPM R: %.1f | Kp: %.2f | dt: %.4f | %s\n",
@@ -459,9 +461,15 @@ void protocolHandleLine(const char *line, Channel &ch)
     // Conducción (RpmCascade y StateFeedback): {"v": RPM, "r": °/s} o {"home": true}. Se vence a los
     // DRIVE_TIMEOUT_MS: el cliente lo renueva mientras se mantenga pulsado.
     if (in["home"] | false)
+    {
+      String ignored;
+      lineAuto(false, ignored, true);
       driveHome();
+    }
     else
     {
+      String ignored;
+      lineAuto(false, ignored, true); // un mando manual apaga la conducción automática
       const bool vOk = in["v"].isNull() || in["v"].is<float>() || in["v"].is<int>();
       const bool rOk = in["r"].isNull() || in["r"].is<float>() || in["r"].is<int>();
       if (!vOk || !rOk)
@@ -479,6 +487,40 @@ void protocolHandleLine(const char *line, Channel &ch)
     d["v"] = v;
     d["r"] = r;
     d["home"] = home;
+    return send(doc, out);
+  }
+
+  if (strcmp(cmd, "auto") == 0)
+  {
+    // Conducción automática (M6): {"on": true|false}; sin "on", sólo informa el estado
+    if (!in["on"].isNull())
+    {
+      if (!in["on"].is<bool>())
+        return ack(out, id, false, "on debe ser true o false");
+      Params p;
+      paramsSnapshot(p);
+      const bool on = in["on"].as<bool>();
+      if (on && p.structure != ControlStructure::StateFeedback && p.structure != ControlStructure::RpmCascade)
+        return ack(out, id, false, "la conducción automática necesita la estructura StateFeedback o RpmCascade");
+      if (on && isEStop())
+        return ack(out, id, false, "el robot está en parada: armar primero");
+      if (on && !isControlActive())
+        return ack(out, id, false, "el robot no está controlando: ponerlo vertical primero");
+      String err;
+      if (!lineAuto(on, err))
+        return ack(out, id, false, err);
+    }
+    const LineState ls = lineState();
+    JsonDocument doc;
+    doc["type"] = "ack";
+    doc["id"] = id;
+    doc["ok"] = true;
+    JsonObject a = doc["auto"].to<JsonObject>();
+    a["on"] = lineAutoRequested();
+    a["mode"] = lineModeName(ls.mode);
+    a["seen"] = ls.seen;
+    a["e"] = ls.e;
+    a["bits"] = ls.bits;
     return send(doc, out);
   }
 

@@ -416,5 +416,59 @@
     "def": 0.5,
     "unit": "°/s/vuelta",
     "desc": "Corrección automática de θ0 con el robot quieto (0 = apagada). StateFeedback."
+  },
+  {
+    "key": "lf_v",
+    "type": "float",
+    "min": 0,
+    "max": 45,
+    "def": 30,
+    "unit": "RPM",
+    "desc": "Seguidor de línea: velocidad de crucero (la limita v_ref_max)."
+  },
+  {
+    "key": "lf_kp",
+    "type": "float",
+    "min": 0,
+    "max": 5,
+    "def": 1.0,
+    "unit": "°/s/mm",
+    "desc": "Seguidor de línea: giro por milímetro de desvío."
+  },
+  {
+    "key": "lf_kd",
+    "type": "float",
+    "min": 0,
+    "max": 1,
+    "def": 0.1,
+    "unit": "°/s/(mm/s)",
+    "desc": "Seguidor de línea: freno del giro (derivada de la posición de la línea)."
+  },
+  {
+    "key": "lf_k_curve",
+    "type": "float",
+    "min": 0,
+    "max": 0.8,
+    "def": 0,
+    "unit": "",
+    "desc": "Seguidor de línea: cuánto baja la velocidad con el desvío (0 = velocidad constante)."
+  },
+  {
+    "key": "lf_black",
+    "type": "bool",
+    "min": 0,
+    "max": 1,
+    "def": true,
+    "unit": "",
+    "desc": "Seguidor de línea: el sensor entrega 1 sobre negro (no: entrega 0)."
+  },
+  {
+    "key": "lf_mirror",
+    "type": "bool",
+    "min": 0,
+    "max": 1,
+    "def": false,
+    "unit": "",
+    "desc": "Seguidor de línea: invertir el orden de los sensores (si gira hacia el lado contrario de la línea)."
   }
 ]

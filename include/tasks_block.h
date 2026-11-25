@@ -60,6 +60,10 @@ struct Telemetry
   float psi, psiRef; // rumbo y referencia [°]
   float yawRate;  // ω_z [°/s]
   float dL;       // corrección del izquierdo [PWM] (StateFeedback: diferencia de RPM por rueda)
+  // Seguidor de línea (M6)
+  float lineE;    // posición de la línea [mm], + derecha
+  uint8_t lineBits; // bit i = sensor i en negro (0 = izquierda)
+  uint8_t lineMode; // LineMode: 0 manual, 1 seguir, 2 buscar, 3 detenido
   RobotState state;
 };
 
@@ -98,6 +102,9 @@ ControlFault takeControlFault();
 
 /** Activa (true) o libera (false) la parada de emergencia. */
 void setEStop(bool on);
+
+/** @return true si el control está activo (robot vertical y controlando). */
+bool isControlActive();
 
 /** @return true si la parada de emergencia está activa. */
 bool isEStop();

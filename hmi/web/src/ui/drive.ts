@@ -7,6 +7,8 @@
  * - Arriba/abajo: velocidad ±v (deslizador «Velocidad»); izquierda/derecha: giro ±r
  *   («Giro»). Se pueden combinar (avanzar girando).
  * - «Volver al inicio»: el robot regresa a donde se armó (x_ref = 0).
+ * - «Automático» (fw ≥ 0.11.0): el robot sigue la línea con su sensor (comando `auto`). Cualquier
+ *   botón o flecha lo devuelve a manual. La fila de sensores muestra lo que ve, también en manual.
  * - Sólo se habilita con el robot conectado, en RpmCascade o StateFeedback y controlando.
  */
 import type { Gateway } from '../core/gateway';
@@ -43,6 +45,15 @@ export function setupDrive(root: HTMLElement, gw: Gateway, log: (m: string, bad?
         <button class="btn small" type="button" id="drvHome">Volver al inicio</button>
       </div>
     </div>
+    <div class="drv-auto" id="drvAuto" hidden>
+      <div class="drv-auto-head">
+        <button class="btn" type="button" id="drvAutoBtn" aria-pressed="false">Automático</button>
+        <span class="pill" id="drvAutoSt">Manual</span>
+        <span class="mono drv-e" id="drvE">e —</span>
+      </div>
+      <div class="drv-bits" id="drvBits" aria-label="Sensores de línea, de izquierda a derecha"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="mot-nota muted">Sensores de línea, de izquierda a derecha. En automático el robot avanza a la velocidad de crucero (<span class="mono">lf_v</span>) y gira para mantener la línea en el centro.</div>
+    </div>
     <div class="drv-vivo mono" id="drvVivo">—</div>
     <div class="mot-nota muted">Mantener pulsado un botón o una flecha del teclado. Al soltar, el robot se detiene; si se corta el enlace, también (a 1 s).</div>`;
 
@@ -67,6 +78,30 @@ export function setupDrive(root: HTMLElement, gw: Gateway, log: (m: string, bad?
       v: (held.has('up') ? v : 0) - (held.has('down') ? v : 0),
       r: (held.has('left') ? r : 0) - (held.has('right') ? r : 0),
     };
+  }
+
+  // ------------------------------------------------------------ conducción automática
+  const AUTO: [string, string][] = [['Manual', ''], ['Siguiendo la línea', 'ok'], ['Buscando la línea', 'warn'], ['Detenido: perdió la línea', 'mal']];
+  let autoMode = 0;
+  async function setAuto(on: boolean) {
+    const ack = await gw.command('auto', { on });
+    if (!ack.ok) log(`automático: ${ack.err}`, true);
+  }
+  function renderAuto() {
+    const has = last?.lb !== undefined;
+    $('drvAuto').hidden = !has;
+    if (!has || !last) return;
+    autoMode = last.la ?? 0;
+    const [text, cls] = AUTO[autoMode] ?? AUTO[0];
+    $('drvAutoSt').textContent = text;
+    $('drvAutoSt').className = `pill ${cls}`;
+    const btn = $<HTMLButtonElement>('drvAutoBtn');
+    btn.setAttribute('aria-pressed', String(autoMode !== 0));
+    btn.textContent = autoMode !== 0 ? 'Volver a manual' : 'Automático';
+    btn.disabled = !enabled();
+    const bits = last.lb ?? 0;
+    root.querySelectorAll<HTMLElement>('#drvBits i').forEach((el, i) => el.classList.toggle('on', ((bits >> i) & 1) === 1));
+    $('drvE').textContent = bits ? `e ${(last.le ?? 0) >= 0 ? '+' : ''}${(last.le ?? 0).toFixed(1)} mm` : 'sin línea';
   }
 
   async function send(fields: Record<string, unknown>) {
@@ -112,7 +147,9 @@ export function setupDrive(root: HTMLElement, gw: Gateway, log: (m: string, bad?
     b.addEventListener('lostpointercapture', up);
     b.addEventListener('contextmenu', (e) => e.preventDefault()); // pulsación larga en táctil
   });
+  $('drvAutoBtn').addEventListener('click', () => setAuto(autoMode === 0));
   $('drvStop').addEventListener('click', () => {
+    if (autoMode !== 0) setAuto(false);
     held.clear();
     release();
     send({ v: 0, r: 0 });
@@ -176,6 +213,7 @@ export function setupDrive(root: HTMLElement, gw: Gateway, log: (m: string, bad?
 
   gw.on('frames', (fs) => {
     last = fs[fs.length - 1] ?? last;
+    renderAuto();
     if (last?.x !== undefined) {
       $('drvVivo').textContent =
         `posición ${last.x?.toFixed(1)} cm (ref ${last.xr?.toFixed(1)}) · v pedida ${last.vr?.toFixed(1)} RPM · rumbo ${last.psi?.toFixed(1)}° (ref ${last.psir?.toFixed(1)})`;

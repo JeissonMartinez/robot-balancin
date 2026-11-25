@@ -3,13 +3,13 @@
 #include <stddef.h>
 
 // Cambiar si se modifica la estructura Params: invalida lo guardado en NVS.
-static const uint16_t PARAMS_LAYOUT_VERSION = 4;
+static const uint16_t PARAMS_LAYOUT_VERSION = 5;
 // Los campos nuevos se agregan siempre al final: un blob de un layout anterior es un prefijo
 // válido del actual. Tamaño de cada layout = posición del primer campo del siguiente.
 //   layout 1 (fw ≤ 0.7.x) termina en useGyroDerivative; layout 2 (fw 0.8.x) en rpmRefTauMs;
-//   layout 3 (fw 0.9.x) en rRefMax.
+//   layout 3 (fw 0.9.x) en rRefMax; layout 4 (fw 0.10.x) en sfKTrim.
 static const size_t LAYOUT_SIZES[] = {0, offsetof(Params, cascadeSign), offsetof(Params, kX),
-                                      offsetof(Params, sfKTheta)};
+                                      offsetof(Params, sfKTheta), offsetof(Params, lfV)};
 
 enum class ParamType : uint8_t
 {
@@ -79,6 +79,12 @@ static const ParamDesc DESCS[] = {
     {"sf_lambda", ParamType::Float, P(sfLambdaMs), 20, 200, "ms", "λ del lazo de RPM de cada rueda: menor = lazo más rápido (StateFeedback)."},
     {"sf_k_psi", ParamType::Float, P(sfKPsi), 0, 3, "RPM/°", "Rumbo: diferencia de RPM entre ruedas por grado de desvío, con la odometría (StateFeedback)."},
     {"sf_k_trim", ParamType::Float, P(sfKTrim), 0, 3, "°/s/vuelta", "Corrección automática de θ0 con el robot quieto (0 = apagada). StateFeedback."},
+    {"lf_v", ParamType::Float, P(lfV), 0, 45, "RPM", "Seguidor de línea: velocidad de crucero (la limita v_ref_max)."},
+    {"lf_kp", ParamType::Float, P(lfKp), 0, 5, "°/s/mm", "Seguidor de línea: giro por milímetro de desvío."},
+    {"lf_kd", ParamType::Float, P(lfKd), 0, 1, "°/s/(mm/s)", "Seguidor de línea: freno del giro (derivada de la posición de la línea)."},
+    {"lf_k_curve", ParamType::Float, P(lfKCurve), 0, 0.8, "", "Seguidor de línea: cuánto baja la velocidad con el desvío (0 = velocidad constante)."},
+    {"lf_black", ParamType::Bool, P(lfBlackHigh), 0, 1, "", "Seguidor de línea: el sensor entrega 1 sobre negro (no: entrega 0)."},
+    {"lf_mirror", ParamType::Bool, P(lfMirror), 0, 1, "", "Seguidor de línea: invertir el orden de los sensores (si gira hacia el lado contrario de la línea)."},
 };
 static const size_t N_DESCS = sizeof(DESCS) / sizeof(DESCS[0]);
 
@@ -245,6 +251,12 @@ Params paramsFactory()
   p.sfLambdaMs = SF_LAMBDA_MS;
   p.sfKPsi = SF_K_PSI;
   p.sfKTrim = SF_K_TRIM;
+  p.lfV = LF_V;
+  p.lfKp = LF_KP;
+  p.lfKd = LF_KD;
+  p.lfKCurve = LF_K_CURVE;
+  p.lfBlackHigh = LF_BLACK_HIGH;
+  p.lfMirror = LF_MIRROR;
   return p;
 }
 
@@ -277,10 +289,10 @@ void paramsInit()
     uint8_t raw[sizeof(Params)];
     prefs.getBytes("blob", raw, len);
     memcpy(&stored, raw, take);
-    // Lo guardado con un firmware anterior no conocía la estructura por defecto de éste: al
-    // migrar, la estructura toma el valor de fábrica. Al guardar de nuevo ya queda la elegida.
-    // El tope de la RPM deseada guardado (60) saturaba el lazo de RPM: se baja al de fábrica.
-    if (layout < PARAMS_LAYOUT_VERSION)
+    // Lo guardado con fw ≤ 0.9.x no conocía StateFeedback: al migrar, la estructura toma el valor
+    // de fábrica. Al guardar de nuevo ya queda la elegida. El tope de la RPM deseada guardado (60)
+    // saturaba el lazo de RPM: se baja al de fábrica.
+    if (layout < 4)
     {
       stored.structure = CONTROL_STRUCTURE;
       stored.rpmRefMax = min(stored.rpmRefMax, RPM_REF_MAX);

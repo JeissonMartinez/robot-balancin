@@ -145,7 +145,7 @@ class DemoTransport(Transport):
         self._on_line(line)
 
     def _hello(self):
-        self._emit({"type": "hello", "fw": FW, "proto": 1, "period_ms": 20,
+        self._emit({"type": "hello", "fw": FW, "proto": 1, "period_ms": 20, "line": True,
                     "structure": self.params["structure"], "params_src": "factory", "enc": ENC, "bench": True})
 
     def _driven(self):
@@ -287,7 +287,23 @@ class DemoTransport(Transport):
             return self._ack(mid, True, params=dict(self.params))
         if cmd == "bench":
             return self._bench_cmd(mid, msg)
+        if cmd == "auto":
+            st = self.state
+            if "on" in msg:
+                if not isinstance(msg["on"], bool):
+                    return self._ack(mid, False, "on debe ser true o false")
+                if msg["on"] and self.params["structure"] != "StateFeedback":
+                    return self._ack(mid, False, "en el robot simulado, la conducción automática necesita la estructura StateFeedback")
+                if msg["on"] and self.estop:
+                    return self._ack(mid, False, "el robot está en parada: armar primero")
+                err = st.set_auto(msg["on"])
+                if err:
+                    return self._ack(mid, False, err)
+            mode = ("manual", "follow", "search", "stopped")[st.line_mode]
+            return self._ack(mid, True, auto={"on": st.auto, "mode": mode, "seen": st.line_seen, "e": round(st.line_last, 1),
+                                              "bits": st.line_bits})
         if cmd == "drive":
+            self.state.auto = False  # un mando manual apaga la conducción automática
             if msg.get("home"):
                 self._driven().home()
             else:

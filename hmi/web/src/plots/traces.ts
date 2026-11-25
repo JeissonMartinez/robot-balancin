@@ -77,6 +77,10 @@ export const PLOTS: PlotDef[] = [
     ],
   },
   {
+    id: 'line', title: 'Línea', unit: 'mm',
+    series: [{ key: 'le', label: 'e (+ derecha)', slot: 1, decimals: 1 }],
+  },
+  {
     id: 'yaw', title: 'Rumbo', unit: '°',
     series: [
       { key: 'psi', label: 'ψ', slot: 1, decimals: 1 },

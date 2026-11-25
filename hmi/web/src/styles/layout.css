@@ -471,3 +471,13 @@ footer.pie{padding:2px 4px 8px; font-size:11px; color:var(--ink-3)}
 #parGrupos.plano details.grupo{border:0; background:none}
 #parGrupos.plano details.grupo > summary{display:none}
 #parGrupos.plano .grupo-body{border-top:0; padding:0}
+
+/* ============================================================ Conducción automática (seguidor de línea) */
+.drv-auto{border-top:1px solid var(--line-soft); margin-top:10px; padding-top:10px; display:flex; flex-direction:column; gap:8px}
+.drv-auto[hidden]{display:none}
+.drv-auto-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.drv-auto-head .btn[aria-pressed="true"]{background:var(--azul); color:#fff; border-color:var(--azul)}
+.drv-e{margin-left:auto; font-size:12.5px}
+.drv-bits{display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:5px}
+.drv-bits i{display:block; height:22px; border-radius:5px; border:1.5px solid var(--line); background:var(--surface-2)}
+.drv-bits i.on{background:var(--ink); border-color:var(--ink)}

@@ -32,6 +32,8 @@ TEL_FIELDS = [
     # M4 (fw ≥ 0.9.0)
     ("x", "x_cm"), ("xr", "x_ref_cm"), ("vr", "v_ref"), ("psi", "psi"), ("psir", "psi_ref"), ("wz", "wz"),
     ("dl", "d_l"),
+    # Seguidor de línea (fw ≥ 0.11.0)
+    ("le", "line_e"), ("lb", "line_bits"), ("la", "line_mode"),
 ]
 
 DDL = """
@@ -53,7 +55,8 @@ CREATE TABLE IF NOT EXISTS telemetry (
     ang REAL, ref REAL, w REAL, pwm REAL, pwm_m REAL, rpm_l REAL, rpm_r REAL,
     kp REAL, dt REAL, u_p REAL, u_i REAL, u_d REAL, st TEXT,
     rr REAL, acc REAL, ym REAL, u_f REAL,
-    x_cm REAL, x_ref_cm REAL, v_ref REAL, psi REAL, psi_ref REAL, wz REAL, d_l REAL
+    x_cm REAL, x_ref_cm REAL, v_ref REAL, psi REAL, psi_ref REAL, wz REAL, d_l REAL,
+    line_e REAL, line_bits REAL, line_mode REAL
 );
 CREATE INDEX IF NOT EXISTS telemetry_session_t ON telemetry(session_id, t_ms);
 CREATE TABLE IF NOT EXISTS events (
@@ -119,7 +122,8 @@ class Database:
                 if col not in cols:
                     self._con.execute(f"ALTER TABLE captures ADD COLUMN {col} TEXT")
             cols = {r[1] for r in self._con.execute("PRAGMA table_info(telemetry)")}
-            for col in ("rr", "acc", "ym", "u_f", "x_cm", "x_ref_cm", "v_ref", "psi", "psi_ref", "wz", "d_l"):
+            for col in ("rr", "acc", "ym", "u_f", "x_cm", "x_ref_cm", "v_ref", "psi", "psi_ref", "wz", "d_l",
+                        "line_e", "line_bits", "line_mode"):
                 if col not in cols:
                     self._con.execute(f"ALTER TABLE telemetry ADD COLUMN {col} REAL")
             self._con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")

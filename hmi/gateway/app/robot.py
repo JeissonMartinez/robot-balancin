@@ -28,7 +28,7 @@ log = logging.getLogger("robot")
 PROTOCOL_VERSION = 1
 # Comandos que la HMI puede enviar. `tel` no: la telemetría la administra el gateway.
 CLIENT_COMMANDS = {"hello", "get", "schema", "set", "defaults", "save", "calib", "deadband", "estop", "arm", "wifi", "mqtt",
-                   "bench", "drive"}
+                   "bench", "drive", "auto"}
 TIMEOUTS = {"save": 6.0, "calib": 8.0, "deadband": 40.0}
 DEFAULT_TIMEOUT = 2.0
 TICK = 0.1  # s, período del lazo de reparto

@@ -25,7 +25,7 @@
 #include <driver/ledc.h>
 
 // ===================== VERSIONES ===============================
-#define FW_VERSION "0.10.0"
+#define FW_VERSION "0.11.0"
 const int PROTOCOL_VERSION = 1;              // docs/hmi/PROTOCOLO.md
 const uint32_t SERIAL_BAUD = 921600;         // 50 Hz de telemetría JSON ≈ 9 kB/s
 
@@ -243,6 +243,26 @@ const float SF_X_ERR_MAX = 1.0f;             // [vueltas] (≈ 20 cm)
 const float SF_TURN_MAX_RPM = 12.0f;         // Tope de la diferencia de RPM por rueda al girar
 const float SF_ANGLE_FILTER_TAU_S = 0.5f;    // Filtro complementario con esta estructura (el del diseño)
 const float TRACK_WIDTH_M = 0.116f;          // Vía: distancia entre los centros de las ruedas
+
+// ===================== SEGUIDOR DE LÍNEA (line_follow.h, M6) ===
+// Sensor de 8 lecturas digitales. El orden del arreglo es de izquierda a derecha del robot; si
+// queda al revés, el parámetro lf_mirror lo invierte sin recompilar.
+// Ojo con estos pines (PCB fija): GPIO 0 y 45 son de arranque (si GPIO 0 está en bajo al
+// encender, el ESP32 entra en modo de carga); GPIO 35-37 son de la PSRAM del módulo N16R8 (no
+// habilitarla en platformio.ini); GPIO 48 lleva el LED RGB de la placa.
+#define NUM_SENSORS 8
+const uint8_t LINE_PINS[NUM_SENSORS] = {48, 45, 0, 35, 36, 37, 38, 40};
+const float LINE_PITCH_MM = 9.525f;          // Distancia entre sensores (QTR-8); medir en el sensor montado
+const uint8_t LINE_CROSS_COUNT = 5;          // Con tantos sensores en negro es un cruce: seguir derecho
+const uint32_t LINE_LOST_STOP_MS = 1500;     // Sin línea este tiempo → se detiene
+const float LINE_DERIV_TAU_S = 0.03f;        // Filtro de la derivada de la posición de la línea
+// Valores de fábrica de la ley de giro (docs/control/M6_CONDUCCION.md): r = −(Kp·e + Kd·e')
+const float LF_V = 30.0f;                    // Velocidad de crucero [RPM]
+const float LF_KP = 1.0f;                    // [°/s por mm]
+const float LF_KD = 0.1f;                    // [°/s por mm/s]
+const float LF_K_CURVE = 0.0f;               // Cuánto baja la velocidad con el desvío (0 = constante)
+const bool LF_BLACK_HIGH = true;             // true: el sensor entrega 1 sobre negro
+const bool LF_MIRROR = false;                // true: invierte el orden de los sensores
 
 // ===================== VIGILANCIA DE ENCODERS ===================
 // Con PWM aplicado y sin pulsos, el lazo de RPM queda ciego: el robot se sostiene mal y, al

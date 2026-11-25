@@ -63,6 +63,13 @@ struct Params
   float sfLambdaMs;      // λ del lazo de RPM [ms]
   float sfKPsi;          // rumbo por odometría [RPM/°]
   float sfKTrim;         // corrección de θ0 [°/s por vuelta]
+  // --- Seguidor de línea (layout 5) ---
+  float lfV;             // velocidad de crucero [RPM]
+  float lfKp;            // [°/s por mm]
+  float lfKd;            // [°/s por mm/s]
+  float lfKCurve;        // 0..0.8
+  bool lfBlackHigh;      // el sensor entrega 1 sobre negro
+  bool lfMirror;         // invierte el orden de los sensores
 };
 
 /** Carga de NVS (si hay un juego válido) o de fábrica. Llamar una vez en setup(). */

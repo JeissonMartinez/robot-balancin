@@ -103,3 +103,46 @@ def test_no_false_encoder_fault_while_driving():
 
     frames, falls = run({**DEFAULTS, "v_ref_max": 40}, 40, script=script)
     assert falls == 0 and all(f["st"] == "ACTIVE" for f in frames[10:])
+
+
+# ------------------------------------------------------------ seguidor de línea (M6)
+def _auto_run(params, seconds, seed=1):
+    random.seed(seed)
+    sim = SimState()
+    frames, falls, err = [], 0, "sin intentar"
+    for n in range(int(seconds / 0.02)):
+        if n == 150:
+            err = sim.set_auto(True)
+        f, fell = sim.step(params, estop=False)
+        falls += fell
+        frames.append(f)
+    return sim, frames, falls, err
+
+
+def test_auto_follows_the_line_at_cruise_speed():
+    p = {**DEFAULTS, "v_ref_max": 40, "v_accel": 100, "r_ref_max": 50}
+    sim, frames, falls, err = _auto_run(p, 60)
+    assert err is None and falls == 0
+    late = frames[500:]
+    assert all(f["la"] == 1 for f in late), {f["la"] for f in late}      # nunca perdió la línea
+    assert max(abs(f["le"]) for f in late) < 32                             # en curva queda corrida r/Kp, sin salirse
+    rpm = sum((f["rpmL"] + f["rpmR"]) / 2 for f in late) / len(late)
+    assert 27 < rpm < 33, rpm
+    assert frames[-1]["x"] > 400                                          # recorrió varias curvas
+
+
+def test_auto_without_gain_loses_the_line_and_stops():
+    p = {**DEFAULTS, "v_ref_max": 40, "v_accel": 100, "lf_kp": 0, "lf_kd": 0}
+    sim, frames, falls, _ = _auto_run(p, 40)
+    assert falls == 0
+    assert frames[-1]["la"] == 3 and abs(frames[-1]["rr"]) < 3            # detenido en su sitio
+
+
+def test_auto_needs_the_robot_controlling_and_manual_drive_cancels_it():
+    sim = SimState()
+    assert sim.set_auto(True) is not None                                 # todavía no controla
+    for _ in range(150):
+        sim.step(DEFAULTS, estop=False)
+    assert sim.set_auto(True) is None
+    sim.step(DEFAULTS, estop=True)
+    assert sim.auto is False                                              # la parada lo apaga

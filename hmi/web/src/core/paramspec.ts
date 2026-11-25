@@ -41,6 +41,7 @@ export const GROUPS = [
   'Cascada RPM (M3)',
   'Posición y rumbo (M4)',
   'Conducción',
+  'Seguidor de línea',
   'Lazo de ángulo',
   'Lazo de velocidad',
   'Red neuronal (Kp adaptativa)',
@@ -81,6 +82,13 @@ const UI: Record<string, ParamUi> = {
   r_ref_max: { label: 'Giro máximo al conducir', group: 'Conducción', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
   rpm_ref_max: { label: 'RPM deseada máxima', group: 'Conducción', only: RPM_STRUCTURES },
   yaw_sign: { label: 'Sentido del giro', group: 'Conducción', only: RPM_STRUCTURES },
+
+  lf_v: { label: 'Velocidad de crucero', group: 'Seguidor de línea', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
+  lf_kp: { label: 'Kp de giro (por mm de desvío)', group: 'Seguidor de línea', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
+  lf_kd: { label: 'Kd de giro (freno)', group: 'Seguidor de línea', only: RPM_STRUCTURES, essential: RPM_STRUCTURES },
+  lf_k_curve: { label: 'Frenar en las curvas', group: 'Seguidor de línea', only: RPM_STRUCTURES },
+  lf_black: { label: 'El sensor da 1 sobre negro', group: 'Seguidor de línea', only: RPM_STRUCTURES },
+  lf_mirror: { label: 'Invertir el orden de los sensores', group: 'Seguidor de línea', only: RPM_STRUCTURES },
 
   kp_min: { label: 'Kp mínima', group: 'Lazo de ángulo', only: PWM_STRUCTURES, essential: PWM_STRUCTURES },
   kp_max: { label: 'Kp máxima', group: 'Lazo de ángulo', only: PWM_STRUCTURES, essential: PWM_STRUCTURES },
