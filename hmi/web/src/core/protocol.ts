@@ -141,6 +141,8 @@ export interface Status {
   clients: number;
   retrying?: boolean; // WiFi: reintentando tras perder la conexión
   enc?: EncInfo | null; // fw ≥ 0.6.0
+  /** fw ≥ 0.12.0: planta θ'' = a·θ − b·α y techo de la RPM deseada con cada batería. */
+  model?: { a: number; b: number; theq: number; r: number; l: number; rpm_ceil_2s: number; rpm_ceil_3s: number } | null;
   bench?: boolean; // el firmware tiene banco de motores
 }
 

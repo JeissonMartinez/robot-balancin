@@ -13,6 +13,7 @@
 #include "mqtt_link.h"
 #include "bench.h"
 #include "line_follow.h"
+#include "robot_model.h"
 
 // Devuelve true una vez por pulsación: LOW estable BTN_DEBOUNCE_MS y luego soltado.
 static bool calibrationButtonPressed()
@@ -233,6 +234,10 @@ void setup()
   Console.printf("Firmware %s · protocolo v%d\n", FW_VERSION, PROTOCOL_VERSION);
   Console.printf("Parámetros: %s\n", paramsLoadedFromNvs() ? "guardados en NVS" : "de fábrica (config.h)");
   Console.printf("Estructura de control: %s\n", structureName(p.structure));
+  const RobotModel rm = robotModel();
+  Console.printf("Batería: %uS (K x %.2f, techo de RPM %.0f)\n", p.batCells, batteryScale(p), rpmCeiling(p));
+  Console.printf("Modelo del robot: a = %.1f 1/s2, b = %.3f, Ktheta minimo = %.1f con Kx = %.1f\n", rm.a, rm.b,
+                 (rm.a + p.sfKX / 60.0f) / rm.b / 6.0f, p.sfKX);
   Console.println("Robot listo. Ponlo vertical para activar el control; botón = calibrar MPU.");
   printHelp();
   protocolHello(Serial);

@@ -258,6 +258,7 @@ Los motorreductores (1:119) se comportan casi como fuentes de velocidad. Con el 
 | `encoders.h/.cpp` | Encoders con el contador por hardware (PCNT) en cuadratura x4 y filtro de glitches; RPM filtradas; flancos por canal y nivel de los pines para el diagnóstico. |
 | `rpm_loop.h/.cpp` | Lazo de RPM de una rueda: prealimentación + PI con modelo de referencia (lo usan el banco y `RpmCascade`). |
 | `state_feedback.h/.cpp` | Estructura `StateFeedback`: realimentación de estados sobre un lazo de RPM por rueda (200 Hz). |
+| `robot_model.h` | Escala del modelo de los motores y techo de RPM según la batería; constantes a y b de la planta a partir de la geometría de `config.h`. |
 | `line_follow.h/.cpp` | Conducción automática: lee el sensor de línea y entrega velocidad y giro con `driveCommand` (comando `auto`). |
 | `drive.h/.cpp` | Mando de conducción (comando `drive`) compartido por `StateFeedback` y `RpmCascade`. |
 | `rpm_cascade.h/.cpp` | Estructura `RpmCascade`: el lazo de ángulo pide aceleración de rueda, que se integra en la RPM deseada del lazo de RPM (200 Hz). |
@@ -282,6 +283,7 @@ Los valores de `config.h` son los **de fábrica**. En ejecución se cambian con 
 | `structure` | `CONTROL_STRUCTURE` | `StateFeedback` | Estructura de control activa (`StateFeedback` / `RpmCascade` / `SpeedOuter` / `AngleOuter`). |
 | `sf_k_theta`, `sf_k_omega` | `SF_K_THETA`, `SF_K_OMEGA` | 80.84 / 10.92 | `StateFeedback`: aceleración de rueda por grado y por °/s de inclinación. |
 | `sf_k_v`, `sf_k_x` | `SF_K_V`, `SF_K_X` | 3.21 / 129.38 | `StateFeedback`: términos de velocidad y de posición. |
+| `bat_cells` | `BAT_CELLS_DEFAULT` | 2 | Batería en uso: 2 = LiPo 2S, 3 = LiPo 3S. Escala el modelo de los motores (K sube con el voltaje) y fija el techo de la RPM deseada (≈ 50 RPM en 2S, ≈ 77 en 3S). |
 | `lf_v`, `lf_kp`, `lf_kd` | `LF_V`, `LF_KP`, `LF_KD` | 30 / 1.0 / 0.1 | Seguidor de línea: velocidad de crucero [RPM] y ley de giro r = −(Kp·e + Kd·e') con e en mm. |
 | `lf_k_curve`, `lf_black`, `lf_mirror` | `LF_K_CURVE`, `LF_BLACK_HIGH`, `LF_MIRROR` | 0 / sí / no | Seguidor de línea: freno en curvas, polaridad del sensor y orden de los sensores. |
 | `sf_lambda`, `sf_k_psi`, `sf_k_trim` | `SF_LAMBDA_MS`, `SF_K_PSI`, `SF_K_TRIM` | 50 / 0.6 / 0.5 | `StateFeedback`: λ del lazo de RPM, rumbo por odometría y corrección automática de θ0. |

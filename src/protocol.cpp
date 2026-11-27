@@ -2,6 +2,7 @@
 #include "bench.h"
 #include "rpm_cascade.h"
 #include "line_follow.h"
+#include "robot_model.h"
 #include "config.h"
 #include "motor_test.h"
 #include "mpu_block.h"
@@ -64,6 +65,16 @@ void protocolHello(Print &out)
   enc["cpw"] = CPR_WHEEL_R;
   enc["cpw_l"] = CPR_WHEEL_L;
   enc["single_l"] = ENC_L_SINGLE_CHANNEL;
+  // Planta y batería, para que la HMI avise si Kθ queda bajo el mínimo y muestre el techo de RPM
+  const RobotModel rm = robotModel();
+  JsonObject model = doc["model"].to<JsonObject>();
+  model["a"] = rm.a;
+  model["b"] = rm.b;
+  model["theq"] = rm.thetaEqPerDeg;
+  model["r"] = ROBOT_WHEEL_RADIUS_M;
+  model["l"] = ROBOT_COM_HEIGHT_M;
+  model["rpm_ceil_2s"] = RPM_CEILING_FRACTION * (fminf(fminf(WHEEL_L.kFwd, WHEEL_L.kBack), fminf(WHEEL_R.kFwd, WHEEL_R.kBack)) * 2 * BAT_CELL_NOMINAL_V / MOTOR_ID_VOLTAGE * 255.0f - fmaxf(fmaxf(WHEEL_L.n0Fwd, WHEEL_L.n0Back), fmaxf(WHEEL_R.n0Fwd, WHEEL_R.n0Back)));
+  model["rpm_ceil_3s"] = RPM_CEILING_FRACTION * (fminf(fminf(WHEEL_L.kFwd, WHEEL_L.kBack), fminf(WHEEL_R.kFwd, WHEEL_R.kBack)) * 3 * BAT_CELL_NOMINAL_V / MOTOR_ID_VOLTAGE * 255.0f - fmaxf(fmaxf(WHEEL_L.n0Fwd, WHEEL_L.n0Back), fmaxf(WHEEL_R.n0Fwd, WHEEL_R.n0Back)));
   doc["bench"] = true;
   doc["line"] = true; // seguidor de línea (fw ≥ 0.11.0): comando "auto" y campos le, lb, la
   send(doc, out);

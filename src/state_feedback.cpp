@@ -3,6 +3,7 @@
 #include "encoders.h"
 #include "rpm_loop.h"
 #include "drive.h"
+#include "robot_model.h"
 #include <esp_timer.h>
 
 namespace
@@ -61,7 +62,7 @@ void measure(Wheel &w, int32_t c, int64_t now, uint32_t back)
 float wheelStep(Wheel &w, const Params &p, float ref, uint32_t periodMs, float dt)
 {
   const bool fwd = ref >= 0;
-  const float k = fwd ? w.m->kFwd : w.m->kBack;
+  const float k = (fwd ? w.m->kFwd : w.m->kBack) * batteryScale(p); // K sube con el voltaje de la batería
   const float n0 = fwd ? w.m->n0Fwd : w.m->n0Back;
   const float lTotal = 0.5e-3f * periodMs + 0.5e-3f * p.rpmWinMs;
   const float kp = w.m->tauS / (k * (p.sfLambdaMs * 1e-3f + lTotal));
@@ -137,7 +138,8 @@ CascadeOutput stateFeedbackStep(const Params &p, float angle, float rate, float 
   const float theta = p.cascadeSign * (angle - p.setpointAngle) - trim; // adelante positivo
   const float omega = p.cascadeSign * rate;
   accel = p.sfKTheta * theta + p.sfKOmega * omega + p.sfKV * (v - vRef) + p.sfKX * ex;
-  v = constrain(v + accel * dt, -p.rpmRefMax, p.rpmRefMax);
+  const float vMax = rpmLimit(p);
+  v = constrain(v + accel * dt, -vMax, vMax);
 
   // --- Giro: diferencia de RPM entre ruedas, con el rumbo de la odometría ---
   turn = rRef * RPM_PER_DPS + p.sfKPsi * (psiRef - psi);

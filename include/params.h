@@ -70,6 +70,8 @@ struct Params
   float lfKCurve;        // 0..0.8
   bool lfBlackHigh;      // el sensor entrega 1 sobre negro
   bool lfMirror;         // invierte el orden de los sensores
+  // --- Batería (layout 6) ---
+  uint8_t batCells;      // 2 = LiPo 2S, 3 = LiPo 3S
 };
 
 /** Carga de NVS (si hay un juego válido) o de fábrica. Llamar una vez en setup(). */

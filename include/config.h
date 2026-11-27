@@ -25,7 +25,7 @@
 #include <driver/ledc.h>
 
 // ===================== VERSIONES ===============================
-#define FW_VERSION "0.11.0"
+#define FW_VERSION "0.12.0"
 const int PROTOCOL_VERSION = 1;              // docs/hmi/PROTOCOLO.md
 const uint32_t SERIAL_BAUD = 921600;         // 50 Hz de telemetría JSON ≈ 9 kB/s
 
@@ -34,6 +34,30 @@ const uint32_t SERIAL_BAUD = 921600;         // 50 Hz de telemetría JSON ≈ 9 
 // Modo, red y claves se cambian desde la HMI o con el comando "wifi" y quedan en NVS.
 const uint32_t WIFI_STA_TIMEOUT_MS = 15000;  // sin conectar a la red local → levanta su AP
 const uint8_t WIFI_MAX_WS_CLIENTS = 3;       // clientes WebSocket simultáneos
+
+// ===================== GEOMETRÍA DEL ROBOT =====================
+// ESTOS SON LOS DATOS QUE SE ACTUALIZAN AL CAMBIAR EL ROBOT (rueda, batería arriba, etc.).
+// El radio y la vía se usan para la posición en cm y para girar. Las masas, el centro de masa y la
+// inercia NO entran al control: sirven para calcular a y b (robot_model.h), que la HMI usa para
+// avisar si Kθ queda por debajo del mínimo. Las ganancias se recalculan aparte, con el notebook.
+// Los valores de masa, centro de masa e inercia son los del prototipo de la guía de modelado:
+// POR MEDIR en este robot.
+const float ROBOT_WHEEL_RADIUS_M = 0.0325f;  // Radio de la rueda [m] (medido: rueda de 6.5 cm)
+const float ROBOT_TRACK_WIDTH_M = 0.116f;    // Vía: distancia entre los centros de las ruedas [m]
+const float ROBOT_WHEEL_MASS_KG = 0.030f;    // Masa de UNA rueda [kg]
+const float ROBOT_BODY_MASS_KG = 0.600f;     // Masa del cuerpo, con placas y batería [kg]
+const float ROBOT_COM_HEIGHT_M = 0.070f;     // Del eje de las ruedas al centro de masa del cuerpo [m]
+const float ROBOT_BODY_INERTIA_KGM2 = 1.0e-3f; // Inercia del cuerpo respecto a su centro de masa [kg·m²]
+
+// ===================== BATERÍA =================================
+// El parámetro bat_cells (2 o 3, se cambia desde la HMI) dice con qué batería está el robot. Con
+// eso se escala el modelo de los motores y el techo de la RPM deseada (robot_model.h).
+const uint8_t BAT_CELLS_DEFAULT = 2;         // 2 = LiPo 2S, 3 = LiPo 3S
+const float BAT_CELL_NOMINAL_V = 3.75f;      // Voltaje medio por celda en uso: 2S ≈ 7.5 V, 3S ≈ 11.25 V
+const float MOTOR_ID_VOLTAGE = 7.51f;        // Voltaje de la batería en la identificación de WHEEL_L y WHEEL_R
+// Techo de la RPM deseada: esta fracción de la velocidad libre con PWM 255. El resto es el margen
+// que el lazo de RPM necesita para corregir. En 2S da ≈ 50 RPM y en 3S ≈ 77 RPM.
+const float RPM_CEILING_FRACTION = 0.85f;
 
 // ===================== BOTÓN ==================================
 #define BTN_CAL 10
@@ -131,7 +155,7 @@ const uint8_t RPM_REF_TAU_MS_DEFAULT = 20;
 // Tope del término integral [PWM]. La integración condicional ya evita el windup en saturación;
 // 100 (0.7.0) no alcanzaba sin prealimentación (a 30 RPM hacen falta ~130 de PWM).
 const float RPM_I_MAX_DEFAULT = 255.0f;
-const float BENCH_MAX_RPM = 60.0f;           // Referencia máxima [RPM] (≈ 61 RPM con PWM 255 a 7.65 V)
+const float BENCH_MAX_RPM = 100.0f;          // Referencia máxima [RPM] (≈ 61 RPM con PWM 255 en 2S; ≈ 96 en 3S)
 
 // ===================== CONTROL ================================
 const uint32_t CONTROL_PERIOD_MS = 20;       // Periodo de TaskBalanceo (50 Hz) en SpeedOuter y AngleOuter
@@ -196,7 +220,7 @@ const float R_REF_MAX = 30.0f;               // Giro máximo pedido [°/s]
 const float YAW_DELTA_MAX = 80.0f;           // Tope de la corrección del izquierdo [PWM]
 const uint32_t DRIVE_TIMEOUT_MS = 1000;      // Sin renovar el comando drive, v y r vuelven a 0
 const float HOME_GAIN = 0.5f;                // «Volver al inicio»: v = −HOME_GAIN·x_ref·60 [1/s], tope v_ref_max/2
-const float WHEEL_RADIUS_M = 0.0325f;        // Radio de rueda medido (rueda de 6.5 cm): posición en cm
+const float WHEEL_RADIUS_M = ROBOT_WHEEL_RADIUS_M; // Alias: se configura en GEOMETRÍA DEL ROBOT
 const float YAW_BIAS_TAU_S = 3.0f;           // Aprendizaje de la deriva de ω_z con el robot quieto
 
 // ===================== MODELO DE LOS MOTORES (2026-11) =========
@@ -242,7 +266,7 @@ const float SF_TRIM_MAX = 4.0f;              // Tope de la corrección de θ0 [�
 const float SF_X_ERR_MAX = 1.0f;             // [vueltas] (≈ 20 cm)
 const float SF_TURN_MAX_RPM = 12.0f;         // Tope de la diferencia de RPM por rueda al girar
 const float SF_ANGLE_FILTER_TAU_S = 0.5f;    // Filtro complementario con esta estructura (el del diseño)
-const float TRACK_WIDTH_M = 0.116f;          // Vía: distancia entre los centros de las ruedas
+const float TRACK_WIDTH_M = ROBOT_TRACK_WIDTH_M; // Alias: se configura en GEOMETRÍA DEL ROBOT
 
 // ===================== SEGUIDOR DE LÍNEA (line_follow.h, M6) ===
 // Sensor de 8 lecturas digitales. El orden del arreglo es de izquierda a derecha del robot; si

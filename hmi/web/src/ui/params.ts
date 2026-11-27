@@ -313,6 +313,24 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
     log(ack.ok ? 'parámetros guardados en el robot' : `save: ${ack.err}`, !ack.ok);
   });
 
+  // ------------------------------------------------------------ avisos con el modelo del robot (fw ≥ 0.12.0)
+  /** Kθ mínimo para el Kx elegido y techo de RPM de la batería elegida, con los datos del "hello". */
+  function modelHint(key: string, values: Params): { text?: string; err?: string } {
+    const m = gw.status?.model;
+    if (!m) return {};
+    if (key === 'sf_k_theta' && typeof values.sf_k_x === 'number' && typeof values.sf_k_theta === 'number') {
+      const min = (m.a + values.sf_k_x / 60) / m.b / 6;
+      return values.sf_k_theta <= min
+        ? { text: `Mínimo con este Kx: ${min.toFixed(1)}.`, err: `por debajo del mínimo (${min.toFixed(1)}): la gravedad le gana al control` }
+        : { text: `Mínimo con este Kx: ${min.toFixed(1)}.` };
+    }
+    if (key === 'rpm_ref_max' || key === 'bat_cells') {
+      const ceil = values.bat_cells === 3 ? m.rpm_ceil_3s : m.rpm_ceil_2s;
+      return { text: `Techo con esta batería: ${ceil.toFixed(0)} RPM.` };
+    }
+    return {};
+  }
+
   // ------------------------------------------------------------ presentación
   function refresh() {
     const has = schema.length > 0;
@@ -337,8 +355,9 @@ export function setupParams(root: HTMLElement, headExtra: HTMLElement, gw: Gatew
       c.root.hidden = !visibleAt(ui, st, level) && !pending.has(key) && !rejected.has(key);
       const unused = !appliesTo(ui, st);
       c.root.classList.toggle('sin-uso', unused);
-      c.root.querySelector('.only')!.textContent = unused ? ` Sin efecto con ${st}.` : '';
-      const err = errs[key] ?? rejected.get(key);
+      const hint = modelHint(key, merged);
+      c.root.querySelector('.only')!.textContent = (unused ? ` Sin efecto con ${st}.` : '') + (hint.text ? ` ${hint.text}` : '');
+      const err = errs[key] ?? rejected.get(key) ?? hint.err;
       c.root.classList.toggle('error', !!err);
       c.root.querySelector('.err-msg')!.textContent = err ? ` ${err}.` : '';
       (c.root.querySelector('.reset') as HTMLButtonElement).disabled = !on || sameValue(v, c.d.def);

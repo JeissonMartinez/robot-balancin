@@ -79,6 +79,7 @@ class RobotLink:
             "proto": self.hello.get("proto") if self.hello else None,
             "params_src": self.hello.get("params_src") if self.hello else None,
             "enc": self.hello.get("enc") if self.hello else None,  # fw ≥ 0.6.0
+            "model": self.hello.get("model") if self.hello else None,  # fw ≥ 0.12.0: planta y techo de RPM
             "bench": bool(self.hello.get("bench")) if self.hello else False,
             "session_id": self.session_id,
             "robot_state": self.robot_state,

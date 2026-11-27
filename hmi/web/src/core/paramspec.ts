@@ -52,6 +52,13 @@ export const GROUPS = [
 
 const UI: Record<string, ParamUi> = {
   structure: { label: 'Estructura de control', group: 'Estructura y referencias', essential: ALL },
+  bat_cells: {
+    label: 'Batería en uso',
+    group: 'Estructura y referencias',
+    only: RPM_STRUCTURES,
+    essential: RPM_STRUCTURES,
+    options: { 2: 'LiPo 2S · 7.4 V', 3: 'LiPo 3S · 11.1 V' },
+  },
   setpoint_angle: { label: 'Ángulo de equilibrio θ₀', group: 'Estructura y referencias', essential: ALL },
   speed_ref: { label: 'Velocidad deseada', group: 'Estructura y referencias', only: 'SpeedOuter' },
   cascade_sign: { label: 'Signo del ángulo', group: 'Estructura y referencias', only: RPM_STRUCTURES },

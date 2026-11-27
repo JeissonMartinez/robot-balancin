@@ -30,6 +30,7 @@ TRACK = 0.116
 # Modelo de cada rueda (config.h): kFwd, n0Fwd, kBack, n0Back, tau, cuentas por vuelta
 WHEELS = ((0.24194, 2.06852, 0.26134, 2.51947, 0.02038, 2499.0),   # izquierda
           (0.25822, 1.88120, 0.26156, 1.88786, 0.01993, 2489.3))   # derecha
+MOTOR_ID_V, CELL_V, CEIL_FRAC = 7.51, 3.75, 0.85   # batería (config.h)
 CONTROL_MS = 5
 PICKUP_S = 1.5
 DIST_STD = 0.6     # rad/s², perturbación constante en cada período de 20 ms
@@ -52,6 +53,17 @@ def _approach(cur: float, target: float, step: float) -> float:
     return min(cur + step, target) if target > cur else max(cur - step, target)
 
 
+def bat_scale(p: dict) -> float:
+    """Factor de K por la batería en uso (robot_model.h)."""
+    return p.get("bat_cells", 2) * CELL_V / MOTOR_ID_V
+
+
+def rpm_limit(p: dict) -> float:
+    s = bat_scale(p)
+    free = min(min(w[0], w[2]) * s * 255 - max(w[1], w[3]) for w in WHEELS)
+    return min(p["rpm_ref_max"], CEIL_FRAC * free)
+
+
 def _clip(v: float, lim: float) -> float:
     return max(-lim, min(lim, v))
 
@@ -59,7 +71,8 @@ def _clip(v: float, lim: float) -> float:
 class SimState:
     def __init__(self, theta0_error: float = 0.0):
         self.theta0_error = theta0_error  # ° que el ángulo medido marca en el equilibrio real
-        self.encoders_ok = True           # False: los encoders dejan de contar (falla de la sesión 64)
+        self.encoders_ok = True
+        self.battery_cells = 2            # batería realmente instalada (None: la que diga bat_cells)           # False: los encoders dejan de contar (falla de la sesión 64)
         self.th = math.radians(3.0)       # rad, + adelante
         self.om = 0.0
         self.wheels = [0.0, 0.0]          # RPM relativas al cuerpo: izq, der
@@ -172,6 +185,7 @@ class SimState:
     def _wheel(self, i: int, p: dict, ref: float, dt: float) -> float:
         kf, n0f, kb, n0b, tau, _ = WHEELS[i]
         k, n0 = (kf, n0f) if ref >= 0 else (kb, n0b)
+        k *= bat_scale(p)
         l_total = 0.5e-3 * CONTROL_MS + 0.5e-3 * p["rpm_win"]
         kp = tau / (k * (p["sf_lambda"] * 1e-3 + l_total))
         cfg = {"kp": kp, "ki": kp / tau, "ff": True, "ff_k": k, "ff_b": n0, "i_max": 255.0, "ref_tau_ms": 0,
@@ -217,7 +231,7 @@ class SimState:
         omega = p["cascade_sign"] * rate
         self.accel = (p["sf_k_theta"] * theta + p["sf_k_omega"] * omega + p["sf_k_v"] * (self.v - self.v_ref)
                       + p["sf_k_x"] * ex)
-        self.v = _clip(self.v + self.accel * dt, p["rpm_ref_max"])
+        self.v = _clip(self.v + self.accel * dt, rpm_limit(p))
         # giro
         self.turn = _clip(self.r_ref * RPM_PER_DPS + p["sf_k_psi"] * (self.psi_ref - self.psi), TURN_MAX_RPM)
         d = s * self.turn
@@ -274,6 +288,7 @@ class SimState:
             for i, u in enumerate(self.u):
                 kf, n0f, kb, n0b, tau, cpr = WHEELS[i]
                 k, n0 = (kf, n0f) if u >= 0 else (kb, n0b)
+                k *= self.battery_cells * CELL_V / MOTOR_ID_V   # el motor real, con la batería que tiene puesta
                 target = math.copysign(max(0.0, k * abs(u) - n0), u) if u else 0.0
                 self.wheels[i] += (target - self.wheels[i]) * 0.001 / (0.012 if u == 0 else tau)
                 self.turns[i] += self.wheels[i] / 60 * 0.001

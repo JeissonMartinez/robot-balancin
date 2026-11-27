@@ -3,6 +3,7 @@
 #include "encoders.h"
 #include "rpm_loop.h"
 #include "drive.h"
+#include "robot_model.h"
 #include <esp_timer.h>
 
 namespace
@@ -79,10 +80,14 @@ CascadeOutput rpmCascadeStep(const Params &p, float angle, float rate, float yaw
   // --- Lazo de ángulo con posición y velocidad: aceleración de rueda → RPM deseada ---
   const float e = angle - p.setpointAngle;
   accel = p.cascadeSign * (p.kTheta * e + p.kOmega * rate) + p.kVel * (rpmRef - vRef) + p.kX * (x - xRef);
-  rpmRef = constrain(rpmRef + accel * dt, -p.rpmRefMax, p.rpmRefMax);
+  const float vMax = rpmLimit(p);
+  rpmRef = constrain(rpmRef + accel * dt, -vMax, vMax);
 
   // --- Lazo de RPM (M2) ---
-  const RpmConfig c = {p.rpmKp, p.rpmKi, (uint8_t)periodMs, p.rpmWinMs, true, p.rpmFfK, p.rpmFfB,
+  // Los parámetros del lazo son los de la batería de la identificación: K sube con el voltaje,
+  // así que la prealimentación usa K·s y las ganancias del PI se dividen entre s
+  const float s = batteryScale(p);
+  const RpmConfig c = {p.rpmKp / s, p.rpmKi / s, (uint8_t)periodMs, p.rpmWinMs, true, p.rpmFfK * s, p.rpmFfB,
                        RPM_I_MAX_DEFAULT, true, p.rpmRefTauMs, RPM_FF_BLEND, false};
   const float u = rpmLoop.step(c, rpmRef, meas, dt);
 

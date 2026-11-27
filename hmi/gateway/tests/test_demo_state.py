@@ -146,3 +146,33 @@ def test_auto_needs_the_robot_controlling_and_manual_drive_cancels_it():
     assert sim.set_auto(True) is None
     sim.step(DEFAULTS, estop=True)
     assert sim.auto is False                                              # la parada lo apaga
+
+
+# ------------------------------------------------------------ batería (fw 0.12.0)
+def test_3s_battery_raises_the_rpm_ceiling_and_still_balances():
+    from app.transports.demo_state import rpm_limit
+    p2 = {**DEFAULTS, "rpm_ref_max": 100, "v_ref_max": 80, "v_accel": 100}
+    p3 = {**p2, "bat_cells": 3}
+    assert 48 < rpm_limit(p2) < 53 and 74 < rpm_limit(p3) < 80
+    # el crucero necesita margen bajo el techo: 30 de 50 en 2S y 60 de 76 en 3S (a 40 en 2S, se cae)
+    for p, cells, v in ((p2, 2, 30), (p3, 3, 60)):
+        sim = SimState()
+        sim.battery_cells = cells
+
+        def script(s, t, v=v):
+            if 3 <= t < 12:
+                s.drive(v, 0)
+
+        frames, falls = run(p, 20, sim=sim, script=script)
+        assert falls == 0
+        cruise = [(f["rpmL"] + f["rpmR"]) / 2 for i, f in enumerate(frames) if 8 <= i * 0.02 < 11]
+        assert abs(sum(cruise) / len(cruise) - v) < 3
+
+
+def test_wrong_battery_setting_still_balances():
+    """Decirle 2S con una 3S puesta (o al revés) cambia la ganancia del lazo de RPM, pero no tumba al robot."""
+    for told, real in ((2, 3), (3, 2)):
+        sim = SimState()
+        sim.battery_cells = real
+        frames, falls = run({**DEFAULTS, "bat_cells": told}, 20, sim=sim)
+        assert falls == 0 and max(abs(f["ang"]) for f in frames[100:]) < 3

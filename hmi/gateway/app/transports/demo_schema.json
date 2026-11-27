@@ -232,10 +232,10 @@
     "key": "rpm_ref_max",
     "type": "float",
     "min": 5,
-    "max": 60,
+    "max": 100,
     "def": 45,
     "unit": "RPM",
-    "desc": "Tope de la RPM deseada. Dejar margen bajo la RPM máxima del motor (≈ 53 a 7.5 V)."
+    "desc": "Tope de la RPM deseada. Además nunca pasa del techo de la batería en uso (≈ 50 RPM en 2S, ≈ 77 en 3S)."
   },
   {
     "key": "rpm_kp",
@@ -304,7 +304,7 @@
     "key": "v_ref_max",
     "type": "float",
     "min": 0,
-    "max": 40,
+    "max": 80,
     "def": 20,
     "unit": "RPM",
     "desc": "Velocidad máxima que se puede pedir al conducir."
@@ -421,7 +421,7 @@
     "key": "lf_v",
     "type": "float",
     "min": 0,
-    "max": 45,
+    "max": 80,
     "def": 30,
     "unit": "RPM",
     "desc": "Seguidor de línea: velocidad de crucero (la limita v_ref_max)."
@@ -470,5 +470,14 @@
     "def": false,
     "unit": "",
     "desc": "Seguidor de línea: invertir el orden de los sensores (si gira hacia el lado contrario de la línea)."
+  },
+  {
+    "key": "bat_cells",
+    "type": "int",
+    "min": 2,
+    "max": 3,
+    "def": 2,
+    "unit": "S",
+    "desc": "Batería en uso: 2 = LiPo 2S (7.4 V), 3 = LiPo 3S (11.1 V). Escala el modelo de los motores y el techo de RPM."
   }
 ]

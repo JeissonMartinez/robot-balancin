@@ -146,6 +146,7 @@ class DemoTransport(Transport):
 
     def _hello(self):
         self._emit({"type": "hello", "fw": FW, "proto": 1, "period_ms": 20, "line": True,
+                    "model": {"a": 54.26, "b": 0.2931, "theq": 0.534, "r": 0.034, "l": 0.07, "rpm_ceil_2s": 50.2, "rpm_ceil_3s": 76.4},
                     "structure": self.params["structure"], "params_src": "factory", "enc": ENC, "bench": True})
 
     def _driven(self):
@@ -180,6 +181,7 @@ class DemoTransport(Transport):
                 fields, fell = self.casc.step(self.params, self.estop)
             elif self.params["structure"] == "StateFeedback":
                 was_fault = self.state.fault
+                self.state.battery_cells = self.params["bat_cells"]  # en el simulado, la batería es la que se elige
                 fields, fell = self.state.step(self.params, self.estop)
                 if self.state.fault and not was_fault:
                     self.estop = True  # como el firmware: la falla deja el robot en parada
